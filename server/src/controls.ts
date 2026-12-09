@@ -3,9 +3,10 @@
 // ponytail: fixed to the Della; move into Settings if another unit needs different numbers
 export type DataPointValue = string | number | boolean;
 // covers: for airflow, the fixed positions (1-5) the option points at or sweeps across
-export type Option = { value: string; label: string; dps: Record<string, DataPointValue>; covers?: [number, number] };
+// hint: a short explanation shown in a tooltip
+export type Option = { value: string; label: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
-export type Control = { name: string; label: string; options: Option[]; more?: true };
+export type Control = { name: string; label: string; options: Option[]; more?: true; hint?: string };
 
 export const MODE_DP = "4";
 
@@ -13,9 +14,15 @@ const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
-const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number]>, fixes: string[]): Option[] => [
-  ...flows.map(([label, from, to], i) => ({ value: `flow-${i + 1}`, label, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
+const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number, string]>, fixes: string[]): Option[] => [
+  ...flows.map(([label, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
   ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) }, covers: [i + 1, i + 1] as [number, number] })),
+  {
+    value: "auto",
+    label: "Unit decides",
+    hint: "No sweep and no fixed position: the unit picks the angle itself. Changing the mode can reset the vanes to this.",
+    dps: { [flowDp]: "0", [fixDp]: "0" },
+  },
 ];
 
 export const CONTROLS: Control[] = [
@@ -30,6 +37,7 @@ export const CONTROLS: Control[] = [
   {
     name: "mode",
     label: "Mode",
+    hint: "Dry removes moisture with gentle cooling. Fan only moves air without cooling or heating. Auto picks cooling or heating on its own and may change the setpoint, which the app counts as a manual change.",
     options: single(MODE_DP, [
       ["cold", "Cool"],
       ["hot", "Heat"],
@@ -41,6 +49,7 @@ export const CONTROLS: Control[] = [
   {
     name: "fan",
     label: "Fan speed",
+    hint: "Quiet is the lowest speed and Turbo the strongest. Auto lets the unit choose.",
     options: single("5", [
       ["auto", "Auto"],
       ["mute", "Quiet"],
@@ -55,26 +64,38 @@ export const CONTROLS: Control[] = [
   {
     name: "vertical",
     label: "Up-down airflow",
+    hint: "Tap a line to hold the vanes at that angle, or pick a sweep to have them move back and forth.",
     options: direction(
       "113",
       "126",
-      [["Swing up and down", 1, 5], ["Swing high", 1, 3], ["Swing low", 3, 5]],
+      [
+        ["Full sweep", 1, 5, "The vanes sweep the whole range, from level to straight down. Smart Life calls this Up-Down Flow."],
+        ["Sweep upper", 1, 3, "The vanes sweep only the upper half, keeping the air toward the ceiling. Smart Life calls this Up Flow."],
+        ["Sweep lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
+      ],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
     ),
   },
   {
     name: "horizontal",
     label: "Left-right airflow",
+    hint: "Tap a line to hold the vanes at that angle, or pick a sweep to have them move back and forth.",
     options: direction(
       "114",
       "127",
-      [["Swing left and right", 1, 5], ["Swing left", 1, 3], ["Swing middle", 2, 4], ["Swing right", 3, 5]],
+      [
+        ["Full sweep", 1, 5, "The vanes sweep the whole width, left to right."],
+        ["Sweep left", 1, 3, "The vanes sweep only the left side."],
+        ["Sweep center", 2, 4, "The vanes sweep only the middle."],
+        ["Sweep right", 3, 5, "The vanes sweep only the right side."],
+      ],
       ["Fixed left", "Fixed left of center", "Fixed center", "Fixed right of center", "Fixed right"],
     ),
   },
   {
     name: "gen",
     label: "Power limit (GEN mode)",
+    hint: "Caps how much power the unit draws, for running on a generator or a weak circuit. Levels 1 to 3 set the cap; leave it off normally.",
     options: single("120", [
       ["off", "Off"],
       ["L1", "Level 1"],
@@ -85,6 +106,7 @@ export const CONTROLS: Control[] = [
   {
     name: "sleep",
     label: "Sleep",
+    hint: "Eases the temperature gradually overnight for comfort and quiet. Standard, Older adult and Child use different curves.",
     options: single("105", [
       ["off", "Off"],
       ["normal", "Standard"],
@@ -92,10 +114,11 @@ export const CONTROLS: Control[] = [
       ["child", "Child"],
     ]),
   },
-  { name: "unitDisplay", label: "Unit shows", more: true, options: single("19", [["f", "°F"], ["c", "°C"]]) },
+  { name: "unitDisplay", label: "Unit shows", hint: "Which unit the indoor display uses. Steering is only tested with °F.", more: true, options: single("19", [["f", "°F"], ["c", "°C"]]) },
   {
     name: "comfortWind",
     label: "Hot wind / cool-feel wind",
+    hint: "Tuya's name for a comfort airflow mode. What it does on this model is unknown.",
     more: true,
     options: [
       { value: "on", label: "On", dps: { "132": true } },
@@ -105,24 +128,28 @@ export const CONTROLS: Control[] = [
   {
     name: "eco",
     label: "Eco (savings) mode",
+    hint: "Saves energy by holding the eco fixed temperature below. May do nothing on this model.",
     more: true,
     options: single("119", [["0", "Off"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]]),
   },
   {
     name: "ecoTemp",
     label: "Eco fixed temperature",
+    hint: "The temperature eco mode holds.",
     more: true,
     options: [26, 27, 28, 29, 30, 31].map((c) => ({ value: String(c), label: `${c}°C / ${Math.round(c * 1.8 + 32)}°F`, dps: { "130": c } })),
   },
   {
     name: "powerLevel",
     label: "Power level",
+    hint: "A power setting the unit accepts but Smart Life never shows. What it does on this model is unknown.",
     more: true,
     options: single("129", [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]]),
   },
   {
     name: "freshAir",
     label: "Fresh-air intake",
+    hint: "Only for models with a fresh-air module, which pulls in outside air.",
     more: true,
     options: single("102", [["off", "Off"], ["auto", "Auto"], ["low", "Low"], ["mid", "Medium"], ["strong", "Strong"]]),
   },
@@ -131,11 +158,11 @@ export const CONTROLS: Control[] = [
 // Data point 123 packs on/off settings into one hex string ("0018" = display and beep on), so a switch rewrites only its bit
 export const FLAG_DP = "123";
 export const FLAGS = [
-  { name: "display", label: "Display light", bit: 0x0008 },
-  { name: "buzzer", label: "Beep", bit: 0x0010 },
-  { name: "health", label: "Health", bit: 0x0020 },
-  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100 },
-  { name: "softWind", label: "Soft wind", bit: 0x8000 },
+  { name: "display", label: "Display light", bit: 0x0008, hint: "The temperature display on the indoor unit." },
+  { name: "buzzer", label: "Beep", bit: 0x0010, hint: "Whether the unit beeps when it gets a command." },
+  { name: "health", label: "Health", bit: 0x0020, hint: "The unit's air-cleaning (ionizer) feature, if it has one." },
+  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow." },
+  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you." },
 ];
 
 const flagBits = (dps: Record<string, unknown>) => {
@@ -182,9 +209,9 @@ export const faults = (dps: Record<string, unknown>) =>
 
 // Read-only states worth showing; true means the warning applies
 export const STATUS = [
-  { dp: "131", label: "Filter", on: "Needs cleaning", off: "OK" },
-  { dp: "103", label: "Fresh-air filter", on: "Clogged", off: "OK" },
-  { dp: "112", label: "Unit's own schedule", on: "On", off: "Off" },
+  { dp: "131", label: "Filter", on: "Needs cleaning", off: "OK", hint: "The unit says when its filter needs cleaning." },
+  { dp: "103", label: "Fresh-air filter", on: "Clogged", off: "OK", hint: "Only for models with a fresh-air module." },
+  { dp: "112", label: "Unit's own schedule", on: "On", off: "Off", hint: "A timer set on the unit itself, such as Reservation in Smart Life. Separate from this app's Schedule." },
 ];
 
 // Every data point in Tuya's model for this unit, for the raw table

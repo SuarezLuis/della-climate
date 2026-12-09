@@ -3,6 +3,7 @@ import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Card, Divider, Group, Select, SimpleGrid, Switch, Table, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AirflowPicker } from "./AirflowPicker";
+import { Hint } from "./Hint";
 import { setControl } from "./api";
 import { Stat } from "./Stat";
 
@@ -21,7 +22,7 @@ export const ControlsCard = ({ dps }: Props) => {
     CONTROLS.filter((control) => (control.more ?? false) === more && !AIRFLOW.includes(control.name)).map((control) => (
       <Select
         key={control.name}
-        label={control.label}
+        label={<Hint label={control.label} hint={control.hint} />}
         data={control.options.map(({ value, label }) => ({ value, label }))}
         value={dps ? currentValue(control, dps) : null}
         placeholder={dps ? "Unknown" : "Not connected"}
@@ -59,7 +60,7 @@ export const ControlsCard = ({ dps }: Props) => {
         {FLAGS.map((flag) => (
           <Switch
             key={flag.name}
-            label={flag.label}
+            label={<Hint label={flag.label} hint={flag.hint} />}
             checked={dps ? flagOn(dps, flag.bit) === true : false}
             disabled={!dps || set.isPending || flagOn(dps, flag.bit) === null}
             onChange={(event) => set.mutate({ name: flag.name, value: event.currentTarget.checked ? "on" : "off" })}
@@ -70,9 +71,9 @@ export const ControlsCard = ({ dps }: Props) => {
       <Divider my="md" />
       <SimpleGrid cols={{ base: 2, sm: 4 }}>
         {STATUS.map((item) => (
-          <Stat key={item.dp} label={item.label} value={typeof dps?.[item.dp] === "boolean" ? (dps[item.dp] ? item.on : item.off) : "Unknown"} />
+          <Stat key={item.dp} label={item.label} hint={item.hint} value={typeof dps?.[item.dp] === "boolean" ? (dps[item.dp] ? item.on : item.off) : "Unknown"} />
         ))}
-        <Stat label="Air quality" value={typeof dps?.["125"] === "string" ? String(dps["125"]) : "Unknown"} />
+        <Stat label="Air quality" hint="Reported by the unit. Models without an air sensor may always say great." value={typeof dps?.["125"] === "string" ? String(dps["125"]) : "Unknown"} />
       </SimpleGrid>
 
       <Accordion mt="md" variant="contained">
