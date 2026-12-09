@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextMode, nextSetpoint, pickMode, steering, type ControlInput, type ModeInput } from "./control";
+import { nextMode, nextSetpoint, pickMode, setpointBounds, steering, type ControlInput, type ModeInput } from "./control";
 
 const input = (overrides: Partial<ControlInput>): ControlInput => ({
   room: 74,
@@ -131,5 +131,13 @@ describe("pickMode", () => {
 
   it("leaves the mode alone without a room reading", () => {
     expect(pick(null, "hot")).toBeNull();
+  });
+});
+
+describe("setpointBounds", () => {
+  it("keeps the setpoint and its offsets inside what the unit takes", () => {
+    expect(setpointBounds(62, 3, "F")).toEqual({ base: 62, lowest: 61, highest: 65 });
+    expect(setpointBounds(92, 4, "F")).toEqual({ base: 88, lowest: 88, highest: 88 });
+    expect(setpointBounds(24, 2, "C")).toEqual({ base: 24, lowest: 22, highest: 26 });
   });
 });
