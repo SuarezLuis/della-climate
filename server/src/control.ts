@@ -49,6 +49,16 @@ export const nextMode = (input: ModeInput): string | null => {
   return null;
 };
 
+// The mode Take over puts the unit in: cool a warm room, heat a cold one. At the target, cool or heat stays as is and
+// anything else goes by which side the room is on. Never auto, which steers poorly. null means leave the mode alone
+export const pickMode = (input: { room: number | null; target: number; deadband: number; mode: unknown }): Parked | null => {
+  if (input.room === null) return null;
+  const error = input.room - input.target;
+  const keep = input.mode === "cold" || input.mode === "hot" ? input.mode : null;
+  const want = error > input.deadband ? "cold" : error < -input.deadband ? "hot" : (keep ?? (error >= 0 ? "cold" : "hot"));
+  return want === input.mode ? null : want;
+};
+
 export type Steering = "watching" | "unreachable" | "off" | "manual" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";
 
 // What the app is sending right now; offset is the unit's setpoint minus your target, in the unit's degrees

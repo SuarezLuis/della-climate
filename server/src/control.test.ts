@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextMode, nextSetpoint, steering, type ControlInput, type ModeInput } from "./control";
+import { nextMode, nextSetpoint, pickMode, steering, type ControlInput, type ModeInput } from "./control";
 
 const input = (overrides: Partial<ControlInput>): ControlInput => ({
   room: 74,
@@ -105,5 +105,25 @@ describe("nextMode", () => {
 
   it("hands the unit back at once when the option is turned off", () => {
     expect(nextMode(mode({ mode: "wind", parked: "cold", fallback: false, sinceChangeMs: 0 }))).toBe("cold");
+  });
+});
+
+describe("pickMode", () => {
+  const pick = (room: number | null, mode: string) => pickMode({ room, target: 74, deadband: 0.5, mode });
+
+  it("cools a warm room and heats a cold one, leaving a mode that already fits", () => {
+    expect(pick(77, "hot")).toBe("cold");
+    expect(pick(71, "cold")).toBe("hot");
+    expect(pick(77, "cold")).toBeNull();
+  });
+
+  it("at the target keeps cool or heat, and moves auto, dry or fan only by the room's side", () => {
+    expect(pick(74.2, "hot")).toBeNull();
+    expect(pick(74.2, "auto")).toBe("cold");
+    expect(pick(73.8, "wind")).toBe("hot");
+  });
+
+  it("leaves the mode alone without a room reading", () => {
+    expect(pick(null, "hot")).toBeNull();
   });
 });

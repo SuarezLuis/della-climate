@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { FAN_ONLY, nextMode, nextSetpoint, type Parked } from "./control";
+import { FAN_ONLY, nextMode, nextSetpoint, pickMode, type Parked } from "./control";
 import { MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
@@ -43,6 +43,7 @@ let status: Status = {
   errors: [],
 };
 let resetPending = true;
+let pickModePending = false;
 let running = false;
 
 // Status temperatures are in the unit of the last check; convert them so a unit switch shows at once
@@ -50,6 +51,12 @@ export const inUnit = (current: Status, unit: Unit): Status => {
   if (current.unit === unit) return current;
   const to = (value: number | null) => (value === null ? null : convert(value, current.unit, unit));
   return { ...current, unit, room: to(current.room), setpoint: to(current.setpoint), unitReading: to(current.unitReading) };
+};
+
+// Take over is a reset that also puts the unit in the mode the room needs, so it isn't left heating a warm room
+export const requestTakeOver = () => {
+  requestReset();
+  pickModePending = true;
 };
 
 export const getStatus = (unit: Unit) => inUnit(status, unit);
@@ -127,8 +134,12 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   }
   let parked = loadParked();
   let manualAt = loadManual();
-  const unchanged = () => ({ dps, setpoint: current, changed: false, parked, manualAt });
-  if (dps[dataPoints.power] !== true) return unchanged();
+  let modeChanged = false;
+  const unchanged = () => ({ dps, setpoint: current, changed: modeChanged, parked, manualAt });
+  if (dps[dataPoints.power] !== true) {
+    pickModePending = false;
+    return unchanged();
+  }
 
   // A setpoint the app didn't send means someone changed it on the remote or in another app: step back until Take over
   const sent = loadState("sent");
@@ -139,6 +150,18 @@ export const steer = async (device: Device, settings: Settings, room: number | n
     saveParked(null);
   }
   if (manualAt !== null) return unchanged();
+
+  if (pickModePending) {
+    pickModePending = false;
+    const to = settings.enabled ? pickMode({ room, target: settings.target, deadband: settings.deadband, mode: dps[MODE_DP] }) : null;
+    if (to) {
+      await device.write({ [MODE_DP]: to });
+      dps[MODE_DP] = to;
+      modeChanged = true;
+      parked = null;
+      saveParked(null);
+    }
+  }
 
   const mode = dps[MODE_DP];
   // Changing the mode by hand while parked wins: forget the mode to go back to
