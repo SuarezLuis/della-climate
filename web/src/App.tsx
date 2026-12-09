@@ -11,7 +11,11 @@ import { SettingsForm } from "./SettingsForm";
 export const App = () => {
   const [opened, { open, close }] = useDisclosure(false);
   const [scheduleOpened, schedule] = useDisclosure(false);
-  const status = useQuery({ queryKey: ["status"], queryFn: fetchStatus, refetchInterval: 15_000 });
+  const status = useQuery({
+    queryKey: ["status"],
+    queryFn: fetchStatus,
+    refetchInterval: 15_000,
+  });
   const data = status.data;
   const needsSetup = data !== undefined && (!data.settings.hasKey || !data.settings.sensor.url);
 
@@ -22,7 +26,8 @@ export const App = () => {
           <Title order={2}>Della Climate</Title>
           <Group gap="sm">
             <Button variant="default" onClick={schedule.open} disabled={!data}>
-              Schedule{data && data.settings.schedule.length > 0 ? ` (${data.settings.schedule.length})` : ""}
+              Schedule
+              {data && data.settings.schedule.length > 0 ? ` (${data.settings.schedule.length})` : ""}
             </Button>
             <Button variant="default" onClick={open} disabled={!data}>
               Settings
@@ -45,13 +50,13 @@ export const App = () => {
               </Stack>
             </Grid.Col>
             <Grid.Col span={{ base: 12, lg: 7 }}>
-              <ControlsCard dps={data.status.dps} />
+              <ControlsCard dps={data.status.dps} flags={data.status.flags} />
             </Grid.Col>
           </Grid>
         )}
       </Stack>
       <Modal opened={opened} onClose={close} title="Settings" size="lg">
-        {data && <SettingsForm settings={data.settings} dps={data.status.dps} onSaved={close} />}
+        {data && <SettingsForm settings={data.settings} onSaved={close} />}
       </Modal>
       <Modal opened={scheduleOpened} onClose={schedule.close} title="Schedule" size="lg">
         {data && <ScheduleForm settings={data.settings} onSaved={schedule.close} />}

@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { z } from "zod";
-import { planControl } from "./controls";
+import { FLAGS, planControl } from "./controls";
 import { withDevice } from "./della";
 import { history } from "./history";
-import { getStatus, requestReset, requestTakeOver, startLoop, tick } from "./loop";
+import { getStatus, rememberFlag, requestReset, requestTakeOver, startLoop, tick } from "./loop";
 import { loadSettings, saveSettings, settingsSchema, toPublic, type PublicSettings } from "./settings";
 import type { Status } from "./loop";
 
@@ -44,11 +44,16 @@ const controlBody = z.object({ name: z.string(), value: z.string() });
 app.put("/api/controls", async (request, reply) => {
   const parsed = controlBody.safeParse(request.body);
   const plan = parsed.success ? planControl(parsed.data.name, parsed.data.value) : undefined;
-  if (!plan) return reply.code(400).send({ error: "Unknown control or value" });
+  if (!plan || !parsed.success) return reply.code(400).send({ error: "Unknown control or value" });
+  const { name, value } = parsed.data;
   const { device } = loadSettings();
   if (!device.ip || !device.id || !device.key) return reply.code(400).send({ error: "Add the mini-split's IP, ID and key in Settings first" });
   try {
-    await withDevice(device, async (unit) => unit.write(plan(await unit.read())));
+    await withDevice(device, async (unit) => {
+      const writes = plan(await unit.read());
+      if (Object.keys(writes).length > 0) await unit.write(writes);
+    });
+    if (FLAGS.some((flag) => flag.name === name)) rememberFlag(name, value === "on");
   } catch (error) {
     return reply.code(502).send({ error: `Mini-split: ${error instanceof Error ? error.message : String(error)}` });
   }

@@ -4,22 +4,23 @@
 export type DataPointValue = string | number | boolean;
 // covers: for airflow, the fixed positions (1-5) the option points at or sweeps across
 // hint: a short explanation shown in a tooltip
-export type Option = { value: string; label: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
+// short: a compact label for buttons
+export type Option = { value: string; label: string; short?: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
 export type Control = { name: string; label: string; options: Option[]; more?: true; hint?: string };
 
 export const MODE_DP = "4";
 
-const single = (dp: string, choices: Array<[string, string]>): Option[] =>
-  choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
+const single = (dp: string, choices: Array<[string, string]>): Option[] => choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
-const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
-  ...flows.map(([label, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
+const direction = (flowDp: string, fixDp: string, flows: Array<[string, string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
+  ...flows.map(([label, short, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, short, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
   ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) }, covers: [i + 1, i + 1] as [number, number] })),
   {
     value: "auto",
     label: "Unit decides",
+    short: "Unit",
     hint: unitDecides,
     dps: { [flowDp]: "0", [fixDp]: "0" },
   },
@@ -69,9 +70,9 @@ export const CONTROLS: Control[] = [
       "113",
       "126",
       [
-        ["Full sweep", 1, 5, "The vanes sweep the whole range, from level to straight down. Smart Life calls this Up-Down Flow."],
-        ["Sweep upper", 1, 3, "The vanes sweep only the upper half, keeping the air toward the ceiling. Smart Life calls this Up Flow."],
-        ["Sweep lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
+        ["Full sweep", "Full", 1, 5, "The vanes sweep the whole range, from level to straight down. Smart Life calls this Up-Down Flow."],
+        ["Sweep upper", "Upper", 1, 3, "The vanes sweep only the upper half, keeping the air toward the ceiling. Smart Life calls this Up Flow."],
+        ["Sweep lower", "Lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
       ],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
       "No sweep and no fixed position, so the unit moves the vanes itself. It can change the angle when the mode changes or another command arrives. To keep a set angle, tap a line instead.",
@@ -85,10 +86,10 @@ export const CONTROLS: Control[] = [
       "114",
       "127",
       [
-        ["Full sweep", 1, 5, "The vanes sweep the whole width, left to right."],
-        ["Sweep left", 1, 3, "The vanes sweep only the left side."],
-        ["Sweep center", 2, 4, "The vanes sweep only the middle."],
-        ["Sweep right", 3, 5, "The vanes sweep only the right side."],
+        ["Full sweep", "Full", 1, 5, "The vanes sweep the whole width, left to right."],
+        ["Sweep left", "Left", 1, 3, "The vanes sweep only the left side."],
+        ["Sweep center", "Center", 2, 4, "The vanes sweep only the middle."],
+        ["Sweep right", "Right", 3, 5, "The vanes sweep only the right side."],
       ],
       ["Fixed left", "Fixed left of center", "Fixed center", "Fixed right of center", "Fixed right"],
       "No sweep and no fixed position, so the vanes stay where they were last set, whatever the mode. Changing the mode can reset the vanes to this.",
@@ -116,7 +117,16 @@ export const CONTROLS: Control[] = [
       ["child", "Child"],
     ]),
   },
-  { name: "unitDisplay", label: "Unit shows", hint: "Which unit the indoor display uses. Steering is only tested with °F.", more: true, options: single("19", [["f", "°F"], ["c", "°C"]]) },
+  {
+    name: "unitDisplay",
+    label: "Unit shows",
+    hint: "Which unit the indoor display uses. Steering is only tested with °F.",
+    more: true,
+    options: single("19", [
+      ["f", "°F"],
+      ["c", "°C"],
+    ]),
+  },
   {
     name: "comfortWind",
     label: "Hot wind / cool-feel wind",
@@ -132,7 +142,12 @@ export const CONTROLS: Control[] = [
     label: "Eco (savings) mode",
     hint: "Saves energy by holding the eco fixed temperature below. May do nothing on this model.",
     more: true,
-    options: single("119", [["0", "Off"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]]),
+    options: single("119", [
+      ["0", "Off"],
+      ["1", "Level 1"],
+      ["2", "Level 2"],
+      ["3", "Level 3"],
+    ]),
   },
   {
     name: "ecoTemp",
@@ -146,25 +161,39 @@ export const CONTROLS: Control[] = [
     label: "Power level",
     hint: "A power setting the unit accepts but Smart Life never shows. What it does on this model is unknown.",
     more: true,
-    options: single("129", [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]]),
+    options: single("129", [
+      ["1", "1"],
+      ["2", "2"],
+      ["3", "3"],
+      ["4", "4"],
+      ["5", "5"],
+    ]),
   },
   {
     name: "freshAir",
     label: "Fresh-air intake",
     hint: "Only for models with a fresh-air module, which pulls in outside air.",
     more: true,
-    options: single("102", [["off", "Off"], ["auto", "Auto"], ["low", "Low"], ["mid", "Medium"], ["strong", "Strong"]]),
+    options: single("102", [
+      ["off", "Off"],
+      ["auto", "Auto"],
+      ["low", "Low"],
+      ["mid", "Medium"],
+      ["strong", "Strong"],
+    ]),
   },
 ];
 
 // Data point 123 packs on/off settings into one hex string ("0018" = display and beep on), so a switch rewrites only its bit
 export const FLAG_DP = "123";
-export const FLAGS = [
+// modes: the unit ignores turning these on in any other mode (checked on the owner's unit)
+export type Flag = { name: string; label: string; bit: number; hint: string; modes?: string[] };
+export const FLAGS: Flag[] = [
   { name: "display", label: "Display light", bit: 0x0008, hint: "The temperature display on the indoor unit." },
   { name: "buzzer", label: "Beep", bit: 0x0010, hint: "Whether the unit beeps when it gets a command." },
   { name: "health", label: "Health", bit: 0x0020, hint: "The unit's air-cleaning (ionizer) feature, if it has one." },
-  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow." },
-  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you." },
+  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow. Cool and Dry only.", modes: ["cold", "wet"] },
+  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you. Cool only.", modes: ["cold"] },
 ];
 
 const flagBits = (dps: Record<string, unknown>) => {
@@ -177,10 +206,28 @@ export const flagOn = (dps: Record<string, unknown>, bit: number) => {
   return bits === null ? null : (bits & bit) !== 0;
 };
 
-const findOption = (name: string, value: string) =>
-  CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
+// Whether the unit takes this flag in its current mode
+export const flagAllowed = (dps: Record<string, unknown>, flag: Flag) => !flag.modes || flag.modes.includes(String(dps[MODE_DP]));
 
-// What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value
+export const modeLabel = (mode: string) => CONTROLS.find((control) => control.name === "mode")?.options.find((option) => option.value === mode)?.label ?? mode;
+
+const hex = (bits: number) => bits.toString(16).padStart(4, "0");
+
+// The unit clears some flags whenever its mode changes. After a change, put back the remembered ones the new mode takes;
+// otherwise learn what's set now, so a switch flipped in Smart Life is remembered too
+export const keepFlags = (dps: Record<string, unknown>, wanted: Record<string, boolean>, modeChanged: boolean) => {
+  const bits = flagBits(dps);
+  if (bits === null) return { wanted, write: null };
+  const allowed = FLAGS.filter((flag) => flagAllowed(dps, flag));
+  if (!modeChanged) return { wanted: { ...wanted, ...Object.fromEntries(allowed.map((flag) => [flag.name, (bits & flag.bit) !== 0])) }, write: null };
+  const next = allowed.reduce((acc, flag) => (wanted[flag.name] === undefined ? acc : wanted[flag.name] ? acc | flag.bit : acc & ~flag.bit), bits);
+  return { wanted, write: next === bits ? null : { [FLAG_DP]: hex(next) } };
+};
+
+const findOption = (name: string, value: string) => CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
+
+// What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value.
+// A flag the current mode doesn't take writes nothing (the unit ignores it); the app remembers it for later instead
 export const planControl = (name: string, value: string) => {
   const option = findOption(name, value);
   if (option) return () => option.dps;
@@ -189,13 +236,12 @@ export const planControl = (name: string, value: string) => {
   return (dps: Record<string, unknown>): Record<string, DataPointValue> => {
     const bits = flagBits(dps);
     if (bits === null) throw new Error(`data point ${FLAG_DP} is not a 4-digit hex value`);
-    const next = value === "on" ? bits | flag.bit : bits & ~flag.bit;
-    return { [FLAG_DP]: next.toString(16).padStart(4, "0") };
+    if (!flagAllowed(dps, flag)) return {};
+    return { [FLAG_DP]: hex(value === "on" ? bits | flag.bit : bits & ~flag.bit) };
   };
 };
 
-export const currentValue = (control: Control, dps: Record<string, unknown>) =>
-  control.options.find((option) => Object.entries(option.dps).every(([dp, value]) => dps[dp] === value))?.value ?? null;
+export const currentValue = (control: Control, dps: Record<string, unknown>) => control.options.find((option) => Object.entries(option.dps).every(([dp, value]) => dps[dp] === value))?.value ?? null;
 
 // Fault bitmaps: bit n set means the nth code in Tuya's model for this unit
 const FAULT_CODES: Record<string, string[]> = {

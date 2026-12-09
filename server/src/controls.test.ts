@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTROLS, currentValue, faults, flagOn, planControl } from "./controls";
+import { CONTROLS, currentValue, faults, flagOn, keepFlags, planControl } from "./controls";
 
 const vertical = CONTROLS.find((control) => control.name === "vertical")!;
 
@@ -18,7 +18,8 @@ describe("controls", () => {
 
   it("flips only its own bit in the packed switches", () => {
     expect(planControl("display", "off")?.({ "123": "0018" })).toEqual({ "123": "0010" });
-    expect(planControl("softWind", "on")?.({ "123": "0018" })).toEqual({ "123": "8018" });
+    expect(planControl("softWind", "on")?.({ "4": "cold", "123": "0018" })).toEqual({ "123": "8018" });
+    expect(planControl("softWind", "on")?.({ "4": "hot", "123": "0018" })).toEqual({});
     expect(flagOn({ "123": "0118" }, 0x0100)).toBe(true);
     expect(flagOn({ "123": "0018" }, 0x0020)).toBe(false);
   });
@@ -42,5 +43,18 @@ describe("controls", () => {
     expect(planControl("vertical", "flow-9")).toBeUndefined();
     expect(planControl("display", "maybe")).toBeUndefined();
     expect(planControl("nope", "on")).toBeUndefined();
+  });
+});
+
+describe("keepFlags", () => {
+  it("learns what is set while the mode stays put, but only for flags the mode takes", () => {
+    expect(keepFlags({ "4": "hot", "123": "0038" }, { softWind: true }, false).wanted).toEqual({ display: true, buzzer: true, health: true, softWind: true });
+  });
+
+  it("puts remembered flags back after a mode change, where the new mode takes them", () => {
+    const wanted = { health: true, antiMildew: true, softWind: true };
+    expect(keepFlags({ "4": "cold", "123": "0018" }, wanted, true).write).toEqual({ "123": "8138" });
+    expect(keepFlags({ "4": "wet", "123": "0018" }, wanted, true).write).toEqual({ "123": "0138" });
+    expect(keepFlags({ "4": "hot", "123": "0038" }, wanted, true).write).toBeNull();
   });
 });

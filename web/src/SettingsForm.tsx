@@ -1,7 +1,6 @@
-import type { DataPoints } from "@della-climate/server/della";
 import type { PublicSettings, Settings } from "@della-climate/server/settings";
 import { switchUnit, type Unit } from "@della-climate/server/units";
-import { Alert, Button, Code, Fieldset, Group, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
+import { Accordion, Alert, Button, Fieldset, Group, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveSettings } from "./api";
@@ -18,9 +17,9 @@ const SCALE_OPTIONS = [
   { value: "10", label: "Tenths (220 means 22.0°)" },
 ];
 
-type Props = { settings: PublicSettings; dps: DataPoints | null; onSaved: () => void };
+type Props = { settings: PublicSettings; onSaved: () => void };
 
-export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
+export const SettingsForm = ({ settings, onSaved }: Props) => {
   const [form, setForm] = useState<Settings>(settings);
   const queryClient = useQueryClient();
   const save = useMutation({
@@ -31,10 +30,24 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
     },
   });
 
-  const setDevice = (changes: Partial<Settings["device"]>) => setForm((current) => ({ ...current, device: { ...current.device, ...changes } }));
+  const setDevice = (changes: Partial<Settings["device"]>) =>
+    setForm((current) => ({
+      ...current,
+      device: { ...current.device, ...changes },
+    }));
   const setDataPoint = (name: keyof Settings["device"]["dps"], value: string) =>
-    setForm((current) => ({ ...current, device: { ...current.device, dps: { ...current.device.dps, [name]: value } } }));
-  const setSensor = (changes: Partial<Settings["sensor"]>) => setForm((current) => ({ ...current, sensor: { ...current.sensor, ...changes } }));
+    setForm((current) => ({
+      ...current,
+      device: {
+        ...current.device,
+        dps: { ...current.device.dps, [name]: value },
+      },
+    }));
+  const setSensor = (changes: Partial<Settings["sensor"]>) =>
+    setForm((current) => ({
+      ...current,
+      sensor: { ...current.sensor, ...changes },
+    }));
   const setNumber = (name: "deadband" | "maxOffset" | "minIntervalMinutes", value: number | string) => {
     if (typeof value === "number") setForm((current) => ({ ...current, [name]: value }));
   };
@@ -55,25 +68,51 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
             value={form.device.key}
             onChange={(event) => setDevice({ key: event.currentTarget.value.trim() })}
           />
-          <Group grow>
-            <Select label="Protocol version" data={VERSIONS} value={form.device.version} onChange={(value) => setDevice({ version: pick(VERSIONS, value) ?? form.device.version })} />
-            <Select label="Its temperature unit" data={UNIT_OPTIONS} value={form.device.unit} onChange={(value) => setDevice({ unit: pick(UNITS, value) ?? form.device.unit })} />
-          </Group>
-          <Select label="How it sends the setpoint" data={SCALE_OPTIONS} value={String(form.device.scale)} onChange={(value) => setDevice({ scale: value === "10" ? 10 : 1 })} />
-          <Group grow>
-            <TextInput label="Power data point" value={form.device.dps.power} onChange={(event) => setDataPoint("power", event.currentTarget.value.trim())} />
-            <TextInput label="Setpoint data point" value={form.device.dps.setpoint} onChange={(event) => setDataPoint("setpoint", event.currentTarget.value.trim())} />
-            <TextInput label="Its reading data point" value={form.device.dps.current} onChange={(event) => setDataPoint("current", event.currentTarget.value.trim())} />
-          </Group>
-          <Text size="sm" c="dimmed">
-            What the mini-split reports right now. Change a setting in the Della app and watch which number moves.
-          </Text>
-          {dps ? <Code block>{JSON.stringify(dps, null, 2)}</Code> : <Text size="sm">Nothing yet. Save the IP, ID and key, then reopen Settings.</Text>}
+          <Accordion variant="contained">
+            <Accordion.Item value="advanced">
+              <Accordion.Control>Advanced: protocol and data points</Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="sm">
+                  <Group grow>
+                    <Select
+                      label="Protocol version"
+                      data={VERSIONS}
+                      value={form.device.version}
+                      onChange={(value) =>
+                        setDevice({
+                          version: pick(VERSIONS, value) ?? form.device.version,
+                        })
+                      }
+                    />
+                    <Select
+                      label="Its temperature unit"
+                      data={UNIT_OPTIONS}
+                      value={form.device.unit}
+                      onChange={(value) =>
+                        setDevice({
+                          unit: pick(UNITS, value) ?? form.device.unit,
+                        })
+                      }
+                    />
+                  </Group>
+                  <Select label="How it sends the setpoint" data={SCALE_OPTIONS} value={String(form.device.scale)} onChange={(value) => setDevice({ scale: value === "10" ? 10 : 1 })} />
+                  <Group grow>
+                    <TextInput label="Power data point" value={form.device.dps.power} onChange={(event) => setDataPoint("power", event.currentTarget.value.trim())} />
+                    <TextInput label="Setpoint data point" value={form.device.dps.setpoint} onChange={(event) => setDataPoint("setpoint", event.currentTarget.value.trim())} />
+                    <TextInput label="Its reading data point" value={form.device.dps.current} onChange={(event) => setDataPoint("current", event.currentTarget.value.trim())} />
+                  </Group>
+                  <Text size="sm" c="dimmed">
+                    The unit's live values are under "All data points" on the main page.
+                  </Text>
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
         </Stack>
       </Fieldset>
 
       <Fieldset legend="Room sensor">
-        <Group grow align="flex-start">
+        <Stack gap="sm">
           <TextInput
             label="ESPHome sensor URL"
             description="Use the sensor's IP address. .local names don't resolve inside the app."
@@ -82,7 +121,7 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
             onChange={(event) => setSensor({ url: event.currentTarget.value.trim() })}
           />
           <Select label="It reports in" data={UNIT_OPTIONS} value={form.sensor.unit} onChange={(value) => setSensor({ unit: pick(UNITS, value) ?? form.sensor.unit })} />
-        </Group>
+        </Stack>
       </Fieldset>
 
       <Fieldset legend="Steering">
