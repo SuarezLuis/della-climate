@@ -29,3 +29,5 @@ export const setControl = (name: string, value: string) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name, value }),
   });
+
+export const takeOver = () => request<{ ok: true }>("/api/take-over", { method: "POST" });

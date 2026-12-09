@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DataPoints, Device } from "./della";
 import { inUnit, requestReset, steer, unitReading, type Status } from "./loop";
+import { db } from "./db";
 import { DEFAULTS, type Settings } from "./settings";
 
 const fakeDevice = (dps: DataPoints) => {
@@ -58,12 +59,32 @@ describe("steer", () => {
   });
 });
 
+// Pretend steering itself walked the setpoint here, so the jump doesn't read as a manual change
+const sentSetpoint = (value: number) => db.prepare("INSERT OR REPLACE INTO state (key, value) VALUES ('sent', ?)").run(String(value));
+
+describe("manual changes", () => {
+  beforeEach(requestReset);
+
+  it("steps back when the setpoint changes outside the app, until Take over", async () => {
+    await steer(fakeDevice({ "1": true, "2": 23 }).device, settings(), 74, Date.now());
+    const remote = fakeDevice({ "1": true, "2": 25 });
+    expect((await steer(remote.device, settings(), 80, Date.now())).manualAt).not.toBeNull();
+    expect(remote.writes).toEqual([]);
+
+    requestReset();
+    const back = fakeDevice({ "1": true, "2": 25 });
+    expect((await steer(back.device, settings(), 80, Date.now())).manualAt).toBeNull();
+    expect(back.writes).toEqual([["2", 23]]);
+  });
+});
+
 describe("fan-only fallback", () => {
   beforeEach(requestReset);
   const fallback = settings({ fanFallback: true });
 
   it("parks a cooling unit on fan only at the setpoint limit, then puts it back in cool", async () => {
     await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, fallback, 74, Date.now());
+    sentSetpoint(27);
     const cold = fakeDevice({ "1": true, "2": 27, "4": "cold" });
     expect((await steer(cold.device, fallback, 70, Date.now())).parked).toBe("cold");
     expect(cold.writes).toEqual([["4", "wind"]]);
@@ -75,6 +96,7 @@ describe("fan-only fallback", () => {
 
   it("forgets the parked mode when someone changes the mode by hand", async () => {
     await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, fallback, 74, Date.now());
+    sentSetpoint(27);
     await steer(fakeDevice({ "1": true, "2": 27, "4": "cold" }).device, fallback, 70, Date.now());
     const manual = fakeDevice({ "1": true, "2": 27, "4": "dry" });
     const result = await steer(manual.device, fallback, 76, Date.now());
@@ -85,7 +107,7 @@ describe("fan-only fallback", () => {
 
 describe("inUnit", () => {
   it("converts the last check's temperatures to the unit now shown", () => {
-    const status: Status = { unit: "C", checkedAt: 1, room: 25, power: true, setpoint: 20, unitReading: null, offset: null, lastChangeAt: null, parked: null, dps: null, errors: [] };
+    const status: Status = { unit: "C", checkedAt: 1, room: 25, power: true, setpoint: 20, unitReading: null, offset: null, lastChangeAt: null, parked: null, manualAt: null, dps: null, errors: [] };
     expect(inUnit(status, "F")).toMatchObject({ unit: "F", room: 77, setpoint: 68, unitReading: null });
     expect(inUnit(status, "C")).toBe(status);
   });

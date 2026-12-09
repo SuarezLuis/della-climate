@@ -46,7 +46,7 @@ describe("nextSetpoint", () => {
 });
 
 describe("steering", () => {
-  const state = { enabled: true, power: true, room: 75, offset: 0, parked: null };
+  const state = { enabled: true, power: true, room: 75, offset: 0, parked: null, manual: false };
 
   it("names what is being sent", () => {
     expect(steering({ ...state, offset: -2 })).toBe("cooler");
@@ -59,6 +59,10 @@ describe("steering", () => {
     expect(steering({ ...state, power: null, offset: null })).toBe("unreachable");
     expect(steering({ ...state, power: false })).toBe("off");
     expect(steering({ ...state, room: null })).toBe("no-sensor");
+  });
+
+  it("says when someone else took control", () => {
+    expect(steering({ ...state, manual: true })).toBe("manual");
   });
 
   it("says when the unit is parked on fan only", () => {

@@ -33,6 +33,12 @@ app.put("/api/settings", async (request, reply) => {
   return { settings: toPublic(saved) };
 });
 
+app.post("/api/take-over", async () => {
+  requestReset();
+  await tick(app.log).catch((error: unknown) => app.log.error({ err: error }, "Climate check after take over failed"));
+  return { ok: true };
+});
+
 const controlBody = z.object({ name: z.string(), value: z.string() });
 
 app.put("/api/controls", async (request, reply) => {
