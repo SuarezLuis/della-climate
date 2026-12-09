@@ -18,7 +18,10 @@ describe("controls", () => {
 
   it("flips only its own bit in the packed switches", () => {
     expect(planControl("display", "off")?.({ "123": "0018" })).toEqual({ "123": "0010" });
-    expect(planControl("softWind", "on")?.({ "123": "0018" })).toEqual({ "123": "8018" });
+    expect(planControl("softWind", "on")?.({ "4": "cold", "123": "0018" })).toEqual({ "123": "8018" });
+    expect(() => planControl("softWind", "on")?.({ "4": "hot", "123": "0018" })).toThrow("Soft wind only works in Cool mode");
+    expect(() => planControl("antiMildew", "on")?.({ "4": "wind", "123": "0018" })).toThrow("Cool or Dry");
+    expect(planControl("antiMildew", "off")?.({ "4": "hot", "123": "0118" })).toEqual({ "123": "0018" });
     expect(flagOn({ "123": "0118" }, 0x0100)).toBe(true);
     expect(flagOn({ "123": "0018" }, 0x0020)).toBe(false);
   });

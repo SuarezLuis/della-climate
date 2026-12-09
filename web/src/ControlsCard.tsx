@@ -1,4 +1,4 @@
-import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagOn, faults, type Control } from "@della-climate/server/controls";
+import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagAllowed, flagOn, faults, type Control } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Button, Card, Chip, Group, SegmentedControl, Select, SimpleGrid, Slider, Stack, Table, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -158,7 +158,7 @@ export const ControlsCard = ({ dps }: Props) => {
                 <Chip
                   size="sm"
                   checked={dps ? flagOn(dps, flag.bit) === true : false}
-                  disabled={disabled || (dps !== null && flagOn(dps, flag.bit) === null)}
+                  disabled={disabled || (dps !== null && (flagOn(dps, flag.bit) === null || (!flagOn(dps, flag.bit) && !flagAllowed(dps, flag))))}
                   onChange={(checked) => pick(flag.name)(checked ? "on" : "off")}
                 >
                   {flag.label}

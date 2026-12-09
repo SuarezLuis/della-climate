@@ -186,12 +186,14 @@ export const CONTROLS: Control[] = [
 
 // Data point 123 packs on/off settings into one hex string ("0018" = display and beep on), so a switch rewrites only its bit
 export const FLAG_DP = "123";
-export const FLAGS = [
+// modes: the unit ignores turning these on in any other mode (checked on the owner's unit)
+export type Flag = { name: string; label: string; bit: number; hint: string; modes?: string[] };
+export const FLAGS: Flag[] = [
   { name: "display", label: "Display light", bit: 0x0008, hint: "The temperature display on the indoor unit." },
   { name: "buzzer", label: "Beep", bit: 0x0010, hint: "Whether the unit beeps when it gets a command." },
   { name: "health", label: "Health", bit: 0x0020, hint: "The unit's air-cleaning (ionizer) feature, if it has one." },
-  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow." },
-  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you." },
+  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow. Cool and Dry only.", modes: ["cold", "wet"] },
+  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you. Cool only.", modes: ["cold"] },
 ];
 
 const flagBits = (dps: Record<string, unknown>) => {
@@ -204,6 +206,11 @@ export const flagOn = (dps: Record<string, unknown>, bit: number) => {
   return bits === null ? null : (bits & bit) !== 0;
 };
 
+// Whether the unit takes this flag in its current mode
+export const flagAllowed = (dps: Record<string, unknown>, flag: Flag) => !flag.modes || flag.modes.includes(String(dps[MODE_DP]));
+
+const modeLabel = (mode: string) => CONTROLS.find((control) => control.name === "mode")?.options.find((option) => option.value === mode)?.label ?? mode;
+
 const findOption = (name: string, value: string) => CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
 
 // What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value
@@ -215,6 +222,7 @@ export const planControl = (name: string, value: string) => {
   return (dps: Record<string, unknown>): Record<string, DataPointValue> => {
     const bits = flagBits(dps);
     if (bits === null) throw new Error(`data point ${FLAG_DP} is not a 4-digit hex value`);
+    if (value === "on" && !flagAllowed(dps, flag)) throw new Error(`${flag.label} only works in ${flag.modes?.map(modeLabel).join(" or ")} mode`);
     const next = value === "on" ? bits | flag.bit : bits & ~flag.bit;
     return { [FLAG_DP]: next.toString(16).padStart(4, "0") };
   };
