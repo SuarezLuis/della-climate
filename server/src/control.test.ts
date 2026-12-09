@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextSetpoint, steering, type ControlInput } from "./control";
+import { nextMode, nextSetpoint, steering, type ControlInput, type ModeInput } from "./control";
 
 const input = (overrides: Partial<ControlInput>): ControlInput => ({
   room: 74,
@@ -46,7 +46,7 @@ describe("nextSetpoint", () => {
 });
 
 describe("steering", () => {
-  const state = { enabled: true, power: true, room: 75, offset: 0 };
+  const state = { enabled: true, power: true, room: 75, offset: 0, parked: null };
 
   it("names what is being sent", () => {
     expect(steering({ ...state, offset: -2 })).toBe("cooler");
@@ -59,5 +59,47 @@ describe("steering", () => {
     expect(steering({ ...state, power: null, offset: null })).toBe("unreachable");
     expect(steering({ ...state, power: false })).toBe("off");
     expect(steering({ ...state, room: null })).toBe("no-sensor");
+  });
+
+  it("says when the unit is parked on fan only", () => {
+    expect(steering({ ...state, parked: "cold" })).toBe("fan");
+  });
+});
+
+describe("nextMode", () => {
+  const mode = (overrides: Partial<ModeInput>): ModeInput => ({
+    fallback: true,
+    room: 72,
+    target: 74,
+    deadband: 0.5,
+    mode: "cold",
+    parked: null,
+    atLimit: true,
+    sinceChangeMs: 3_600_000,
+    minIntervalMs: 600_000,
+    ...overrides,
+  });
+
+  it("parks on fan only once the setpoint can't go further and the room is past the target", () => {
+    expect(nextMode(mode({}))).toBe("wind");
+    expect(nextMode(mode({ mode: "hot", room: 76 }))).toBe("wind");
+  });
+
+  it("keeps nudging first, waits between changes and leaves other modes and settings alone", () => {
+    expect(nextMode(mode({ atLimit: false }))).toBeNull();
+    expect(nextMode(mode({ sinceChangeMs: 0 }))).toBeNull();
+    expect(nextMode(mode({ mode: "auto" }))).toBeNull();
+    expect(nextMode(mode({ fallback: false }))).toBeNull();
+    expect(nextMode(mode({ room: 74 }))).toBeNull();
+  });
+
+  it("goes back once the room drifts past the target the other way", () => {
+    expect(nextMode(mode({ mode: "wind", parked: "cold", room: 74 }))).toBeNull();
+    expect(nextMode(mode({ mode: "wind", parked: "cold", room: 75 }))).toBe("cold");
+    expect(nextMode(mode({ mode: "wind", parked: "hot", room: 73 }))).toBe("hot");
+  });
+
+  it("hands the unit back at once when the option is turned off", () => {
+    expect(nextMode(mode({ mode: "wind", parked: "cold", fallback: false, sinceChangeMs: 0 }))).toBe("cold");
   });
 });

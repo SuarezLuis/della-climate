@@ -7,6 +7,8 @@ export type Option = { value: string; label: string; dps: Record<string, DataPoi
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
 export type Control = { name: string; label: string; options: Option[]; more?: true };
 
+export const MODE_DP = "4";
+
 const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
@@ -28,7 +30,7 @@ export const CONTROLS: Control[] = [
   {
     name: "mode",
     label: "Mode",
-    options: single("4", [
+    options: single(MODE_DP, [
       ["cold", "Cool"],
       ["hot", "Heat"],
       ["wet", "Dry"],

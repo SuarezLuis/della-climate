@@ -58,9 +58,34 @@ describe("steer", () => {
   });
 });
 
+describe("fan-only fallback", () => {
+  beforeEach(requestReset);
+  const fallback = settings({ fanFallback: true });
+
+  it("parks a cooling unit on fan only at the setpoint limit, then puts it back in cool", async () => {
+    await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, fallback, 74, Date.now());
+    const cold = fakeDevice({ "1": true, "2": 27, "4": "cold" });
+    expect((await steer(cold.device, fallback, 70, Date.now())).parked).toBe("cold");
+    expect(cold.writes).toEqual([["4", "wind"]]);
+
+    const fan = fakeDevice({ "1": true, "2": 27, "4": "wind" });
+    expect((await steer(fan.device, fallback, 76, Date.now())).parked).toBeNull();
+    expect(fan.writes).toEqual([["4", "cold"]]);
+  });
+
+  it("forgets the parked mode when someone changes the mode by hand", async () => {
+    await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, fallback, 74, Date.now());
+    await steer(fakeDevice({ "1": true, "2": 27, "4": "cold" }).device, fallback, 70, Date.now());
+    const manual = fakeDevice({ "1": true, "2": 27, "4": "dry" });
+    const result = await steer(manual.device, fallback, 76, Date.now());
+    expect(result.parked).toBeNull();
+    expect(manual.writes.filter(([dataPoint]) => dataPoint === "4")).toEqual([]);
+  });
+});
+
 describe("inUnit", () => {
   it("converts the last check's temperatures to the unit now shown", () => {
-    const status: Status = { unit: "C", checkedAt: 1, room: 25, power: true, setpoint: 20, unitReading: null, offset: null, lastChangeAt: null, dps: null, errors: [] };
+    const status: Status = { unit: "C", checkedAt: 1, room: 25, power: true, setpoint: 20, unitReading: null, offset: null, lastChangeAt: null, parked: null, dps: null, errors: [] };
     expect(inUnit(status, "F")).toMatchObject({ unit: "F", room: 77, setpoint: 68, unitReading: null });
     expect(inUnit(status, "C")).toBe(status);
   });
