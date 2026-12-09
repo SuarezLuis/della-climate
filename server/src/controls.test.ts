@@ -12,7 +12,8 @@ describe("controls", () => {
   it("reads the live value back from the unit's data points", () => {
     expect(currentValue(vertical, { "113": "0", "126": "5" })).toBe("fix-5");
     expect(currentValue(vertical, { "113": "2", "126": "0" })).toBe("flow-2");
-    expect(currentValue(vertical, { "113": "0", "126": "0" })).toBeNull();
+    expect(currentValue(vertical, { "113": "0", "126": "0" })).toBe("auto");
+    expect(currentValue(vertical, { "113": "9", "126": "0" })).toBeNull();
   });
 
   it("flips only its own bit in the packed switches", () => {

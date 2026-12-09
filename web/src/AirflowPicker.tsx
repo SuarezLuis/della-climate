@@ -1,5 +1,6 @@
 import type { Control } from "@della-climate/server/controls";
-import { Button, Group, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text, Tooltip } from "@mantine/core";
+import { Hint } from "./Hint";
 
 type Props = {
   control: Control;
@@ -23,18 +24,17 @@ const rays = (side: boolean) =>
       : { position, x0, y0, x1: x0 - length * Math.cos(radians), y1: y0 + length * Math.sin(radians) };
   });
 
-// Flow labels all start with "Swing ", which the row's own label already says
 export const AirflowPicker = ({ control, value, side, disabled, onPick }: Props) => {
   const current = control.options.find((option) => option.value === value);
   const [from, to] = current?.covers ?? [0, -1];
   const swinging = value?.startsWith("flow-") ?? false;
   const fixes = control.options.filter((option) => option.value.startsWith("fix-"));
-  const flows = control.options.filter((option) => option.value.startsWith("flow-"));
+  const flows = control.options.filter((option) => !option.value.startsWith("fix-"));
 
   return (
     <Stack gap="xs" align="center">
       <Text size="sm" fw={500}>
-        {control.label}
+        <Hint label={control.label} hint={control.hint} />
       </Text>
       <svg viewBox="0 0 200 130" width="100%" style={{ maxWidth: 220, opacity: disabled ? 0.5 : 1 }} role="group" aria-label={control.label}>
         {side ? (
@@ -60,6 +60,7 @@ export const AirflowPicker = ({ control, value, side, disabled, onPick }: Props)
               onClick={pick}
               onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && pick()}
             >
+              <title>{fix?.label}</title>
               <line x1={x0} y1={y0} x2={x1} y2={y1} stroke="transparent" strokeWidth="18" />
               <line
                 x1={x0}
@@ -80,19 +81,12 @@ export const AirflowPicker = ({ control, value, side, disabled, onPick }: Props)
         {current?.label ?? "Unknown"} · tap a line to aim it
       </Text>
       <Group gap={6} justify="center">
-        <Text size="xs" c="dimmed">
-          Swing
-        </Text>
         {flows.map((flow) => (
-          <Button
-            key={flow.value}
-            size="compact-xs"
-            variant={value === flow.value ? "filled" : "default"}
-            disabled={disabled}
-            onClick={() => onPick(flow.value)}
-          >
-            {flow.label.charAt(6).toUpperCase() + flow.label.slice(7)}
-          </Button>
+          <Tooltip key={flow.value} label={flow.hint} multiline w={240} withArrow events={{ hover: true, focus: true, touch: false }}>
+            <Button size="compact-xs" variant={value === flow.value ? "filled" : "default"} disabled={disabled} onClick={() => onPick(flow.value)}>
+              {flow.label}
+            </Button>
+          </Tooltip>
         ))}
       </Group>
     </Stack>

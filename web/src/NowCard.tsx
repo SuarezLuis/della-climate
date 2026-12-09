@@ -95,8 +95,8 @@ export const NowCard = ({ data }: Props) => {
 
       <SimpleGrid cols={{ base: 2, sm: 4 }}>
         <Stat label="Mini-split" value={power} />
-        <Stat label="Its setpoint" value={formatTemp(status.setpoint, unit)} />
-        <Stat label="It reads" value={formatTemp(status.unitReading, unit)} />
+        <Stat label="Its setpoint" hint="The temperature the app is asking the unit for. Steering moves it a few degrees away from your target until the room matches." value={formatTemp(status.setpoint, unit)} />
+        <Stat label="It reads" hint="The temperature at the indoor unit, up near the ceiling. Often warmer than where you sit, which is why the app steers from your room sensor." value={formatTemp(status.unitReading, unit)} />
         <Stat label="Last change" value={timeAgo(status.lastChangeAt)} />
       </SimpleGrid>
 
