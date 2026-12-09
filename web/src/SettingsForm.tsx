@@ -46,7 +46,7 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
     <Stack>
       <Fieldset legend="Mini-split">
         <Stack gap="sm">
-          <TextInput label="IP address" placeholder="192.168.0.207" value={form.device.ip} onChange={(event) => setDevice({ ip: event.currentTarget.value.trim() })} />
+          <TextInput label="IP address" placeholder="e.g. 192.168.1.50" value={form.device.ip} onChange={(event) => setDevice({ ip: event.currentTarget.value.trim() })} />
           <TextInput label="Device ID" value={form.device.id} onChange={(event) => setDevice({ id: event.currentTarget.value.trim() })} />
           <PasswordInput
             label="Local key"
@@ -77,7 +77,7 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
           <TextInput
             label="ESPHome sensor URL"
             description="Use the sensor's IP address. .local names don't resolve inside the app."
-            placeholder="http://192.168.0.50/sensor/room_temperature"
+            placeholder="e.g. http://192.168.1.60/sensor/temperature"
             value={form.sensor.url}
             onChange={(event) => setSensor({ url: event.currentTarget.value.trim() })}
           />

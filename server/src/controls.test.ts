@@ -31,6 +31,12 @@ describe("controls", () => {
     expect(planControl("ecoTemp", "28")?.({})).toEqual({ "130": 28 });
   });
 
+  it("knows which fixed positions each airflow option covers, for the picture", () => {
+    const covers = (value: string) => vertical.options.find((option) => option.value === value)?.covers;
+    expect(covers("flow-2")).toEqual([1, 3]);
+    expect(covers("fix-4")).toEqual([4, 4]);
+  });
+
   it("rejects names and values it doesn't know", () => {
     expect(planControl("vertical", "flow-9")).toBeUndefined();
     expect(planControl("display", "maybe")).toBeUndefined();
