@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { z } from "zod";
-import { findOption } from "./controls";
+import { planControl } from "./controls";
 import { withDevice } from "./della";
 import { history } from "./history";
 import { getStatus, requestReset, startLoop, tick } from "./loop";
@@ -34,12 +34,12 @@ const controlBody = z.object({ name: z.string(), value: z.string() });
 
 app.put("/api/controls", async (request, reply) => {
   const parsed = controlBody.safeParse(request.body);
-  const option = parsed.success ? findOption(parsed.data.name, parsed.data.value) : undefined;
-  if (!option) return reply.code(400).send({ error: "Unknown control or value" });
+  const plan = parsed.success ? planControl(parsed.data.name, parsed.data.value) : undefined;
+  if (!plan) return reply.code(400).send({ error: "Unknown control or value" });
   const { device } = loadSettings();
   if (!device.ip || !device.id || !device.key) return reply.code(400).send({ error: "Add the mini-split's IP, ID and key in Settings first" });
   try {
-    await withDevice(device, (unit) => unit.write(option.dps));
+    await withDevice(device, async (unit) => unit.write(plan(await unit.read())));
   } catch (error) {
     return reply.code(502).send({ error: `Mini-split: ${error instanceof Error ? error.message : String(error)}` });
   }

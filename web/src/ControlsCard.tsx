@@ -1,6 +1,6 @@
-import { CONTROLS, currentValue } from "@della-climate/server/controls";
+import { CONTROLS, currentValue, FLAGS, flagOn } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
-import { Alert, Card, Select, SimpleGrid, Text } from "@mantine/core";
+import { Alert, Card, Group, Select, SimpleGrid, Switch, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { setControl } from "./api";
 
@@ -32,6 +32,17 @@ export const ControlsCard = ({ dps }: Props) => {
           />
         ))}
       </SimpleGrid>
+      <Group mt="lg">
+        {FLAGS.map((flag) => (
+          <Switch
+            key={flag.name}
+            label={flag.label}
+            checked={dps ? flagOn(dps, flag.bit) === true : false}
+            disabled={!dps || set.isPending || flagOn(dps, flag.bit) === null}
+            onChange={(event) => set.mutate({ name: flag.name, value: event.currentTarget.checked ? "on" : "off" })}
+          />
+        ))}
+      </Group>
       {set.error && (
         <Alert color="red" mt="md">
           {set.error.message}
