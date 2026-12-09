@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DataPoints, Device } from "./della";
-import { inUnit, requestReset, steer, type Status } from "./loop";
+import { inUnit, requestReset, steer, unitReading, type Status } from "./loop";
 import { DEFAULTS, type Settings } from "./settings";
 
 const fakeDevice = (dps: DataPoints) => {
@@ -50,6 +50,11 @@ describe("steer", () => {
   it("refuses a setpoint data point that is not a number", async () => {
     const { device } = fakeDevice({ "1": true, "2": "cold" });
     await expect(steer(device, settings(), 74, Date.now())).rejects.toThrow("data point 2 is not a number");
+  });
+
+  it("reads the unit's own temperature in whole degrees even when the setpoint is in tenths", () => {
+    const tenths = settings({ device: { ...DEFAULTS.device, scale: 10 } });
+    expect(unitReading({ "2": 810, "3": 77 }, tenths)).toBe(77);
   });
 });
 
