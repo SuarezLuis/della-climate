@@ -4,7 +4,8 @@
 export type DataPointValue = string | number | boolean;
 // covers: for airflow, the fixed positions (1-5) the option points at or sweeps across
 // hint: a short explanation shown in a tooltip
-export type Option = { value: string; label: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
+// short: a compact label for buttons
+export type Option = { value: string; label: string; short?: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
 export type Control = { name: string; label: string; options: Option[]; more?: true; hint?: string };
 
@@ -14,12 +15,13 @@ const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
-const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
-  ...flows.map(([label, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
+const direction = (flowDp: string, fixDp: string, flows: Array<[string, string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
+  ...flows.map(([label, short, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, short, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
   ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) }, covers: [i + 1, i + 1] as [number, number] })),
   {
     value: "auto",
     label: "Unit decides",
+    short: "Unit",
     hint: unitDecides,
     dps: { [flowDp]: "0", [fixDp]: "0" },
   },
@@ -69,9 +71,9 @@ export const CONTROLS: Control[] = [
       "113",
       "126",
       [
-        ["Full sweep", 1, 5, "The vanes sweep the whole range, from level to straight down. Smart Life calls this Up-Down Flow."],
-        ["Sweep upper", 1, 3, "The vanes sweep only the upper half, keeping the air toward the ceiling. Smart Life calls this Up Flow."],
-        ["Sweep lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
+        ["Full sweep", "Full", 1, 5, "The vanes sweep the whole range, from level to straight down. Smart Life calls this Up-Down Flow."],
+        ["Sweep upper", "Upper", 1, 3, "The vanes sweep only the upper half, keeping the air toward the ceiling. Smart Life calls this Up Flow."],
+        ["Sweep lower", "Lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
       ],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
       "No sweep and no fixed position, so the unit moves the vanes itself. It can change the angle when the mode changes or another command arrives. To keep a set angle, tap a line instead.",
@@ -85,10 +87,10 @@ export const CONTROLS: Control[] = [
       "114",
       "127",
       [
-        ["Full sweep", 1, 5, "The vanes sweep the whole width, left to right."],
-        ["Sweep left", 1, 3, "The vanes sweep only the left side."],
-        ["Sweep center", 2, 4, "The vanes sweep only the middle."],
-        ["Sweep right", 3, 5, "The vanes sweep only the right side."],
+        ["Full sweep", "Full", 1, 5, "The vanes sweep the whole width, left to right."],
+        ["Sweep left", "Left", 1, 3, "The vanes sweep only the left side."],
+        ["Sweep center", "Center", 2, 4, "The vanes sweep only the middle."],
+        ["Sweep right", "Right", 3, 5, "The vanes sweep only the right side."],
       ],
       ["Fixed left", "Fixed left of center", "Fixed center", "Fixed right of center", "Fixed right"],
       "No sweep and no fixed position, so the vanes stay where they were last set, whatever the mode. Changing the mode can reset the vanes to this.",

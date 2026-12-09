@@ -1,6 +1,14 @@
 import type { Unit } from "@della-climate/server/units";
 import { LineChart } from "@mantine/charts";
-import { Alert, Card, Group, Loader, SegmentedControl, Text, Title } from "@mantine/core";
+import {
+  Alert,
+  Card,
+  Group,
+  Loader,
+  SegmentedControl,
+  Text,
+  Title,
+} from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { fetchHistory } from "./api";
@@ -20,16 +28,33 @@ const SERIES = [
 
 const label = (timestamp: number, hours: number) =>
   hours <= 24
-    ? new Date(timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : new Date(timestamp).toLocaleString([], { weekday: "short", hour: "numeric" });
+    ? new Date(timestamp).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : new Date(timestamp).toLocaleString([], {
+        weekday: "short",
+        hour: "numeric",
+      });
 
 type Props = { unit: Unit };
 
 export const HistoryCard = ({ unit }: Props) => {
   const [range, setRange] = useState("24");
   const hours = Number(range);
-  const query = useQuery({ queryKey: ["history", hours], queryFn: () => fetchHistory(hours), refetchInterval: 60_000 });
-  const points = useMemo(() => (query.data ?? []).map((point) => ({ ...point, time: label(point.ts, hours) })), [query.data, hours]);
+  const query = useQuery({
+    queryKey: ["history", hours],
+    queryFn: () => fetchHistory(hours),
+    refetchInterval: 60_000,
+  });
+  const points = useMemo(
+    () =>
+      (query.data ?? []).map((point) => ({
+        ...point,
+        time: label(point.ts, hours),
+      })),
+    [query.data, hours],
+  );
 
   let body = (
     <LineChart
@@ -47,7 +72,12 @@ export const HistoryCard = ({ unit }: Props) => {
   );
   if (query.isPending) body = <Loader />;
   else if (query.error) body = <Alert color="red">{query.error.message}</Alert>;
-  else if (points.length === 0) body = <Text c="dimmed">No readings yet. The first one is saved a minute after the app starts.</Text>;
+  else if (points.length === 0)
+    body = (
+      <Text c="dimmed">
+        No readings yet. The first one is saved a minute after the app starts.
+      </Text>
+    );
 
   return (
     <Card withBorder padding="lg">
