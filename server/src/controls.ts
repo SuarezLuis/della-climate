@@ -74,7 +74,7 @@ export const CONTROLS: Control[] = [
         ["Sweep lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
       ],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
-      "No sweep and no fixed position, so the unit sets the angle by mode. On this unit Cool pointed down, and Heat and Auto pointed to the middle. Changing the mode can reset the vanes to this.",
+      "No sweep and no fixed position, so the unit moves the vanes itself. It can change the angle when the mode changes or another command arrives. To keep a set angle, tap a line instead.",
     ),
   },
   {
