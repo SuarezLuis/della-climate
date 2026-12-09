@@ -15,6 +15,7 @@ const STEERING: Record<Steering, { label: string; color: string }> = {
   unreachable: { label: "Can't reach the mini-split", color: "gray" },
   off: { label: "Mini-split is off", color: "gray" },
   "no-sensor": { label: "No room reading", color: "yellow" },
+  fan: { label: "Fan only", color: "cyan" },
   cooler: { label: "Pushing cooler", color: "blue" },
   warmer: { label: "Pushing warmer", color: "orange" },
   holding: { label: "At your target", color: "green" },
@@ -25,6 +26,7 @@ const steeringDetail = (state: Steering, offset: number | null, deviceUnit: stri
   if (state === "cooler") return `Its setpoint is ${degrees} below your target.`;
   if (state === "warmer") return `Its setpoint is ${degrees} above your target.`;
   if (state === "holding") return "Sending your target as is.";
+  if (state === "fan") return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
   if (state === "no-sensor") return "Sending your plain target until the sensor answers.";
   if (state === "watching") return "The mini-split runs on its own settings.";
   return null;
@@ -39,7 +41,7 @@ export const NowCard = ({ data }: Props) => {
   const step = unit === "F" ? 1 : 0.5;
   const update = (changes: Partial<Settings>) => save.mutate({ ...settings, ...changes });
   const power = status.power === null ? "Unknown" : status.power ? "On" : "Off";
-  const state = steering({ enabled: settings.enabled, power: status.power, room: status.room, offset: status.offset });
+  const state = steering({ enabled: settings.enabled, power: status.power, room: status.room, offset: status.offset, parked: status.parked });
   const detail = steeringDetail(state, status.offset, settings.device.unit);
 
   return (

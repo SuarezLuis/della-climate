@@ -7,6 +7,10 @@ db.exec(`
     id INTEGER PRIMARY KEY CHECK (id = 1),
     json TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS readings (
     ts INTEGER PRIMARY KEY,
     room REAL,

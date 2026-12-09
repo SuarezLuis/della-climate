@@ -20,13 +20,43 @@ export const nextSetpoint = (input: ControlInput): number => {
   return Math.min(highest, Math.max(lowest, input.current + step));
 };
 
-export type Steering = "watching" | "unreachable" | "off" | "no-sensor" | "cooler" | "warmer" | "holding";
+export const FAN_ONLY = "wind";
+export type Parked = "cold" | "hot";
+
+export type ModeInput = {
+  fallback: boolean;
+  room: number | null;
+  target: number;
+  deadband: number;
+  mode: unknown;
+  parked: Parked | null;
+  atLimit: boolean;
+  sinceChangeMs: number;
+  minIntervalMs: number;
+};
+
+// The mode to switch to, or null to leave it. Fan only is a last resort: the inverter runs best left to modulate,
+// so the unit parks only once the setpoint has no room left to nudge, and goes back once the room drifts past the target
+export const nextMode = (input: ModeInput): string | null => {
+  const { parked, mode } = input;
+  if (parked && !input.fallback) return parked;
+  if (input.room === null || input.sinceChangeMs < input.minIntervalMs) return null;
+  const error = input.room - input.target;
+  if (parked) return (parked === "cold" ? error > input.deadband : error < -input.deadband) ? parked : null;
+  if (!input.fallback || !input.atLimit) return null;
+  if (mode === "cold" && error < -input.deadband) return FAN_ONLY;
+  if (mode === "hot" && error > input.deadband) return FAN_ONLY;
+  return null;
+};
+
+export type Steering = "watching" | "unreachable" | "off" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";
 
 // What the app is sending right now; offset is the unit's setpoint minus your target, in the unit's degrees
-export const steering = (state: { enabled: boolean; power: boolean | null; room: number | null; offset: number | null }): Steering => {
+export const steering = (state: { enabled: boolean; power: boolean | null; room: number | null; offset: number | null; parked: Parked | null }): Steering => {
   if (!state.enabled) return "watching";
   if (state.power === null || state.offset === null) return "unreachable";
   if (!state.power) return "off";
   if (state.room === null) return "no-sensor";
+  if (state.parked) return "fan";
   return state.offset < 0 ? "cooler" : state.offset > 0 ? "warmer" : "holding";
 };

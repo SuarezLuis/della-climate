@@ -13,6 +13,7 @@ export const settingsSchema = z
     deadband: z.number().min(0.1).max(5),
     maxOffset: z.number().int().min(1).max(10),
     minIntervalMinutes: z.number().int().min(5).max(120),
+    fanFallback: z.boolean().default(false),
     sensor: z.object({
       url: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
       unit,
@@ -45,6 +46,7 @@ export const DEFAULTS: Settings = {
   deadband: 0.5,
   maxOffset: 4,
   minIntervalMinutes: 10,
+  fanFallback: false,
   sensor: { url: "", unit: "C" },
   device: {
     ip: "",

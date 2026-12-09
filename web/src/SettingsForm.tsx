@@ -1,7 +1,7 @@
 import type { DataPoints } from "@della-climate/server/della";
 import type { PublicSettings, Settings } from "@della-climate/server/settings";
 import { switchUnit, type Unit } from "@della-climate/server/units";
-import { Alert, Button, Code, Fieldset, Group, NumberInput, PasswordInput, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Button, Code, Fieldset, Group, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveSettings } from "./api";
@@ -113,6 +113,15 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
             max={120}
             value={form.minIntervalMinutes}
             onChange={(value) => setNumber("minIntervalMinutes", value)}
+          />
+          <Switch
+            label="Switch to fan only when nudging isn't enough"
+            description="Once the setpoint is at its limit and the room is still past your target, pause the compressor on fan only, then go back to cool or heat when the room drifts back. Fan only can let the room get more humid."
+            checked={form.fanFallback}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              setForm((current) => ({ ...current, fanFallback: checked }));
+            }}
           />
         </Stack>
       </Fieldset>

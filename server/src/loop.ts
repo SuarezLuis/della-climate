@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
-import { nextSetpoint } from "./control";
+import { FAN_ONLY, nextMode, nextSetpoint, type Parked } from "./control";
+import { MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
 import { readSensor } from "./sensor";
@@ -15,11 +16,12 @@ export type Status = {
   unitReading: number | null;
   offset: number | null;
   lastChangeAt: number | null;
+  parked: Parked | null;
   dps: DataPoints | null;
   errors: string[];
 };
 
-type Steered = { dps: DataPoints; setpoint: number; changed: boolean };
+type Steered = { dps: DataPoints; setpoint: number; changed: boolean; parked: Parked | null };
 
 const INTERVAL_MS = 60_000;
 const RETENTION_MS = 30 * 24 * 3600_000;
@@ -33,6 +35,7 @@ let status: Status = {
   unitReading: null,
   offset: null,
   lastChangeAt: null,
+  parked: null,
   dps: null,
   errors: [],
 };
@@ -64,6 +67,18 @@ const deviceNumber = (dps: DataPoints, dataPoint: string, scale: number) => {
 // ponytail: current reading assumed whole degrees; add a separate scale if a unit sends it in tenths
 export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber(dps, settings.device.dps.current, 1);
 
+// The mode steering switched away from when it parked the unit on fan only, kept across restarts
+const loadParked = (): Parked | null => {
+  const row = db.prepare("SELECT value FROM state WHERE key = 'parked'").get();
+  const value = row?.value;
+  return value === "cold" || value === "hot" ? value : null;
+};
+
+const saveParked = (mode: Parked | null) => {
+  if (mode) db.prepare("INSERT OR REPLACE INTO state (key, value) VALUES ('parked', ?)").run(mode);
+  else db.prepare("DELETE FROM state WHERE key = 'parked'").run();
+};
+
 const readRoom = async (settings: Settings) => {
   if (!settings.sensor.url) return null;
   return convert(await readSensor(settings.sensor.url), settings.sensor.unit, settings.unit);
@@ -76,26 +91,42 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   if (current === null) {
     throw new Error(`data point ${dataPoints.setpoint} is not a number, so it is not the setpoint; check the data points in Settings`);
   }
-  if (!settings.enabled || dps[dataPoints.power] !== true) return { dps, setpoint: current, changed: false };
+  let parked = loadParked();
+  const unchanged = () => ({ dps, setpoint: current, changed: false, parked });
+  if (dps[dataPoints.power] !== true) return unchanged();
 
+  const mode = dps[MODE_DP];
+  // Changing the mode by hand while parked wins: forget the mode to go back to
+  if (parked && mode !== FAN_ONLY) {
+    parked = null;
+    saveParked(null);
+  }
+  const switchMode = async (to: string, park: Parked | null): Promise<Steered> => {
+    await device.write({ [MODE_DP]: to });
+    saveParked(park);
+    return { dps: { ...dps, [MODE_DP]: to }, setpoint: current, changed: true, parked: park };
+  };
   const base = Math.round(convert(settings.target, settings.unit, unit));
+  const timing = { sinceChangeMs: now - (status.lastChangeAt ?? 0), minIntervalMs: settings.minIntervalMinutes * 60_000 };
+  const modeInput = { fallback: settings.enabled && settings.fanFallback, room, target: settings.target, deadband: settings.deadband, mode, ...timing };
+
+  if (parked || !settings.enabled) {
+    const back = nextMode({ ...modeInput, parked, atLimit: false });
+    return back ? switchMode(back, null) : unchanged();
+  }
+
   const next = resetPending
     ? base
-    : nextSetpoint({
-        room,
-        target: settings.target,
-        deadband: settings.deadband,
-        base,
-        current,
-        maxOffset: settings.maxOffset,
-        sinceChangeMs: now - (status.lastChangeAt ?? 0),
-        minIntervalMs: settings.minIntervalMinutes * 60_000,
-      });
+    : nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, ...timing });
   resetPending = false;
-  if (next === current) return { dps, setpoint: current, changed: false };
+  if (next !== current) {
+    await device.write({ [dataPoints.setpoint]: next * scale });
+    return { dps: { ...dps, [dataPoints.setpoint]: next * scale }, setpoint: next, changed: true, parked };
+  }
 
-  await device.write({ [dataPoints.setpoint]: next * scale });
-  return { dps: { ...dps, [dataPoints.setpoint]: next * scale }, setpoint: next, changed: true };
+  const atLimit = mode === "cold" ? current >= base + settings.maxOffset : current <= base - settings.maxOffset;
+  const to = nextMode({ ...modeInput, parked: null, atLimit });
+  return to && (mode === "cold" || mode === "hot") ? switchMode(to, mode) : unchanged();
 };
 
 const record = (now: number, settings: Settings, room: number | null, steered: Steered | null) => {
@@ -126,6 +157,7 @@ const toStatus = (now: number, settings: Settings, room: number | null, steered:
     unitReading: toApp(steered ? unitReading(steered.dps, settings) : null),
     offset: steered ? steered.setpoint - Math.round(convert(settings.target, settings.unit, unit)) : null,
     lastChangeAt: steered?.changed ? now : status.lastChangeAt,
+    parked: steered ? steered.parked : status.parked,
     dps: steered?.dps ?? null,
     errors,
   };
@@ -154,7 +186,7 @@ export const tick = async (log: FastifyBaseLogger) => {
     record(now, settings, room, steered);
     status = toStatus(now, settings, room, steered, errors);
     if (errors.length > 0) log.warn({ errors }, "Climate check had errors");
-    if (steered?.changed) log.info({ setpoint: steered.setpoint }, "Setpoint changed");
+    if (steered?.changed) log.info({ setpoint: steered.setpoint, parked: steered.parked }, "Mini-split changed");
   } finally {
     running = false;
   }
