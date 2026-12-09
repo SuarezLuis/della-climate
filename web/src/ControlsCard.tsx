@@ -1,4 +1,4 @@
-import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagAllowed, flagOn, faults, MODE_DP, modeLabel, type Control, type Flag } from "@della-climate/server/controls";
+import { CONTROLS, currentValue, DP_NAMES, availableIn, FLAGS, flagOn, faults, MODE_DP, modeLabel, modesLabel, type Control, type Flag } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Button, Card, Chip, Group, SegmentedControl, Select, SimpleGrid, Slider, Stack, Table, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,8 +11,8 @@ type Props = { dps: DataPoints | null; flags: Record<string, boolean> };
 
 // A switch the current mode doesn't take still shows what the app remembers for when the mode changes
 const flagHint = (flag: Flag, dps: DataPoints | null, remembered: boolean) => {
-  if (!dps || flagAllowed(dps, flag)) return flag.hint;
-  const modes = flag.modes?.map(modeLabel).join(" or ");
+  if (!dps || availableIn(dps, flag)) return flag.hint;
+  const modes = modesLabel(flag);
   return `${flag.hint} Not available in ${modeLabel(String(dps[MODE_DP]))}. ${remembered ? `Turns on when you switch to ${modes}.` : `Tap to have it turn on when you switch to ${modes}.`}`;
 };
 
@@ -95,10 +95,11 @@ export const ControlsCard = ({ dps, flags }: Props) => {
       <Select
         key={item.name}
         label={<Hint label={item.label} hint={item.hint} />}
+        description={dps && !availableIn(dps, item) ? `Only in ${modesLabel(item)}` : undefined}
         data={item.options.map(({ value, label }) => ({ value, label }))}
         value={valueOf(item)}
         placeholder={dps ? "Unknown" : "Not connected"}
-        disabled={disabled}
+        disabled={disabled || (dps !== null && !availableIn(dps, item))}
         allowDeselect={false}
         onChange={(value) => value && pick(item.name)(value)}
       />
@@ -147,7 +148,7 @@ export const ControlsCard = ({ dps, flags }: Props) => {
           />
         </Stack>
 
-        <FanSpeed value={valueOf(FAN)} disabled={disabled} onPick={pick("fan")} />
+        <FanSpeed value={valueOf(FAN)} disabled={disabled || (dps !== null && !availableIn(dps, FAN))} onPick={pick("fan")} />
 
         <SimpleGrid cols={{ base: 1, xs: 2 }}>
           {AIRFLOW.map((name) => (
@@ -161,7 +162,7 @@ export const ControlsCard = ({ dps, flags }: Props) => {
           </Text>
           <Group gap="xs">
             {FLAGS.map((flag) => {
-              const allowed = !dps || flagAllowed(dps, flag);
+              const allowed = !dps || availableIn(dps, flag);
               const on = dps && allowed ? flagOn(dps, flag.bit) === true : flags[flag.name] === true;
               return (
                 <Tooltip key={flag.name} label={flagHint(flag, dps, on)} multiline w={240} withArrow events={{ hover: true, focus: true, touch: false }}>

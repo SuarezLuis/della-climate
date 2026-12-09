@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { FAN_ONLY, nextMode, nextSetpoint, pickMode, type Parked } from "./control";
+import { FAN_ONLY, nextMode, nextSetpoint, pickMode, setpointBounds, type Parked } from "./control";
 import { keepFlags, MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
@@ -176,9 +176,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
 
   if (pickModePending) {
     pickModePending = false;
-    const { to, park } = settings.enabled
-      ? pickMode({ room, target: settings.target, deadband: settings.deadband, mode: dps[MODE_DP], fallback: settings.fanFallback })
-      : { to: null, park: null };
+    const { to, park } = settings.enabled ? pickMode({ room, target: settings.target, deadband: settings.deadband, mode: dps[MODE_DP], fallback: settings.fanFallback }) : { to: null, park: null };
     if (to) {
       await device.write({ [MODE_DP]: to });
       dps[MODE_DP] = to;
@@ -199,7 +197,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
     saveParked(park);
     return { dps: { ...dps, [MODE_DP]: to }, setpoint: current, changed: true, parked: park, manualAt };
   };
-  const base = Math.round(convert(settings.target, settings.unit, unit));
+  const { base, lowest, highest } = setpointBounds(Math.round(convert(settings.target, settings.unit, unit)), settings.maxOffset, unit);
   const timing = { sinceChangeMs: now - (status.lastChangeAt ?? 0), minIntervalMs: settings.minIntervalMinutes * 60_000 };
   const modeInput = { fallback: settings.enabled && settings.fanFallback, room, target: settings.target, deadband: settings.deadband, mode, ...timing };
 
@@ -210,7 +208,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
 
   const next = resetPending
     ? base
-    : nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, ...timing });
+    : Math.min(highest, Math.max(lowest, nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, ...timing })));
   resetPending = false;
   if (next !== current) {
     await device.write({ [dataPoints.setpoint]: next * scale });
@@ -219,7 +217,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   }
   saveState("sent", current);
 
-  const atLimit = mode === "cold" ? current >= base + settings.maxOffset : current <= base - settings.maxOffset;
+  const atLimit = mode === "cold" ? current >= highest : current <= lowest;
   const to = nextMode({ ...modeInput, parked: null, atLimit });
   return to && (mode === "cold" || mode === "hot") ? switchMode(to, mode) : unchanged();
 };

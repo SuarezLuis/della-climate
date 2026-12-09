@@ -7,7 +7,8 @@ export type DataPointValue = string | number | boolean;
 // short: a compact label for buttons
 export type Option = { value: string; label: string; short?: string; dps: Record<string, DataPointValue>; covers?: [number, number]; hint?: string };
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
-export type Control = { name: string; label: string; options: Option[]; more?: true; hint?: string };
+// modes: the unit ignores the control in any other mode (Della Optima manual, checked on the owner's unit)
+export type Control = { name: string; label: string; options: Option[]; more?: true; hint?: string; modes?: string[] };
 
 export const MODE_DP = "4";
 
@@ -50,7 +51,8 @@ export const CONTROLS: Control[] = [
   {
     name: "fan",
     label: "Fan speed",
-    hint: "Quiet is the lowest speed and Turbo the strongest. Auto lets the unit choose.",
+    hint: "Quiet is the lowest speed and Turbo the strongest. Auto lets the unit choose. Dry always runs the fan at its lowest speed.",
+    modes: ["cold", "hot", "wind", "auto"],
     options: single("5", [
       ["auto", "Auto"],
       ["mute", "Quiet"],
@@ -109,7 +111,8 @@ export const CONTROLS: Control[] = [
   {
     name: "sleep",
     label: "Sleep",
-    hint: "Eases the temperature gradually overnight for comfort and quiet. Standard, Older adult and Child use different curves.",
+    hint: "Eases the temperature gradually for 10 hours, then goes back to the previous settings. Cool and Heat only.",
+    modes: ["cold", "hot"],
     options: single("105", [
       ["off", "Off"],
       ["normal", "Standard"],
@@ -128,20 +131,10 @@ export const CONTROLS: Control[] = [
     ]),
   },
   {
-    name: "comfortWind",
-    label: "Hot wind / cool-feel wind",
-    hint: "Tuya's name for a comfort airflow mode. What it does on this model is unknown.",
-    more: true,
-    options: [
-      { value: "on", label: "On", dps: { "132": true } },
-      { value: "off", label: "Off", dps: { "132": false } },
-    ],
-  },
-  {
     name: "eco",
-    label: "Eco (savings) mode",
-    hint: "Saves energy by holding the eco fixed temperature below. May do nothing on this model.",
-    more: true,
+    label: "Eco",
+    hint: "Saves energy by limiting the setpoint: 79–88°F in Cool, 61–77°F in Heat. A setpoint outside that range cancels it, and steering moves the setpoint, so steering can turn Eco off. Cool and Heat only.",
+    modes: ["cold", "hot"],
     options: single("119", [
       ["0", "Off"],
       ["1", "Level 1"],
@@ -156,32 +149,6 @@ export const CONTROLS: Control[] = [
     more: true,
     options: [26, 27, 28, 29, 30, 31].map((c) => ({ value: String(c), label: `${c}°C / ${Math.round(c * 1.8 + 32)}°F`, dps: { "130": c } })),
   },
-  {
-    name: "powerLevel",
-    label: "Power level",
-    hint: "A power setting the unit accepts but Smart Life never shows. What it does on this model is unknown.",
-    more: true,
-    options: single("129", [
-      ["1", "1"],
-      ["2", "2"],
-      ["3", "3"],
-      ["4", "4"],
-      ["5", "5"],
-    ]),
-  },
-  {
-    name: "freshAir",
-    label: "Fresh-air intake",
-    hint: "Only for models with a fresh-air module, which pulls in outside air.",
-    more: true,
-    options: single("102", [
-      ["off", "Off"],
-      ["auto", "Auto"],
-      ["low", "Low"],
-      ["mid", "Medium"],
-      ["strong", "Strong"],
-    ]),
-  },
 ];
 
 // Data point 123 packs on/off settings into one hex string ("0018" = display and beep on), so a switch rewrites only its bit
@@ -192,8 +159,14 @@ export const FLAGS: Flag[] = [
   { name: "display", label: "Display light", bit: 0x0008, hint: "The temperature display on the indoor unit." },
   { name: "buzzer", label: "Beep", bit: 0x0010, hint: "Whether the unit beeps when it gets a command." },
   { name: "health", label: "Health", bit: 0x0020, hint: "The unit's air-cleaning (ionizer) feature, if it has one." },
-  { name: "antiMildew", label: "Anti-mildew", bit: 0x0100, hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow. Cool and Dry only.", modes: ["cold", "wet"] },
-  { name: "softWind", label: "Soft wind", bit: 0x8000, hint: "Gentler airflow that avoids blowing straight at you. Cool only.", modes: ["cold"] },
+  {
+    name: "antiMildew",
+    label: "Anti-mildew",
+    bit: 0x0100,
+    hint: "After the unit turns off, the fan keeps running for a while to dry the coil so mold doesn't grow. Cool and Dry only.",
+    modes: ["cold", "wet"],
+  },
+  { name: "softWind", label: "Cloud Air", bit: 0x8000, hint: "Closes the vanes and blows through the diffuser for a gentler, less direct airflow. Cool only.", modes: ["cold"] },
 ];
 
 const flagBits = (dps: Record<string, unknown>) => {
@@ -206,8 +179,8 @@ export const flagOn = (dps: Record<string, unknown>, bit: number) => {
   return bits === null ? null : (bits & bit) !== 0;
 };
 
-// Whether the unit takes this flag in its current mode
-export const flagAllowed = (dps: Record<string, unknown>, flag: Flag) => !flag.modes || flag.modes.includes(String(dps[MODE_DP]));
+// Whether the unit takes this control or flag in its current mode
+export const availableIn = (dps: Record<string, unknown>, item: { modes?: string[] }) => !item.modes || item.modes.includes(String(dps[MODE_DP]));
 
 export const modeLabel = (mode: string) => CONTROLS.find((control) => control.name === "mode")?.options.find((option) => option.value === mode)?.label ?? mode;
 
@@ -218,25 +191,30 @@ const hex = (bits: number) => bits.toString(16).padStart(4, "0");
 export const keepFlags = (dps: Record<string, unknown>, wanted: Record<string, boolean>, modeChanged: boolean) => {
   const bits = flagBits(dps);
   if (bits === null) return { wanted, write: null };
-  const allowed = FLAGS.filter((flag) => flagAllowed(dps, flag));
+  const allowed = FLAGS.filter((flag) => availableIn(dps, flag));
   if (!modeChanged) return { wanted: { ...wanted, ...Object.fromEntries(allowed.map((flag) => [flag.name, (bits & flag.bit) !== 0])) }, write: null };
   const next = allowed.reduce((acc, flag) => (wanted[flag.name] === undefined ? acc : wanted[flag.name] ? acc | flag.bit : acc & ~flag.bit), bits);
   return { wanted, write: next === bits ? null : { [FLAG_DP]: hex(next) } };
 };
 
-const findOption = (name: string, value: string) => CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
+export const modesLabel = (item: { modes?: string[] }) => (item.modes ?? []).map(modeLabel).join(" or ");
 
 // What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value.
 // A flag the current mode doesn't take writes nothing (the unit ignores it); the app remembers it for later instead
 export const planControl = (name: string, value: string) => {
-  const option = findOption(name, value);
-  if (option) return () => option.dps;
+  const control = CONTROLS.find((candidate) => candidate.name === name);
+  const option = control?.options.find((candidate) => candidate.value === value);
+  if (control && option)
+    return (dps: Record<string, unknown>) => {
+      if (!availableIn(dps, control)) throw new Error(`${control.label} only works in ${modesLabel(control)} mode`);
+      return option.dps;
+    };
   const flag = FLAGS.find((candidate) => candidate.name === name);
   if (!flag || (value !== "on" && value !== "off")) return undefined;
   return (dps: Record<string, unknown>): Record<string, DataPointValue> => {
     const bits = flagBits(dps);
     if (bits === null) throw new Error(`data point ${FLAG_DP} is not a 4-digit hex value`);
-    if (!flagAllowed(dps, flag)) return {};
+    if (!availableIn(dps, flag)) return {};
     return { [FLAG_DP]: hex(value === "on" ? bits | flag.bit : bits & ~flag.bit) };
   };
 };
@@ -258,7 +236,6 @@ export const faults = (dps: Record<string, unknown>) =>
 // Read-only states worth showing; true means the warning applies
 export const STATUS = [
   { dp: "131", label: "Filter", on: "Needs cleaning", off: "OK", hint: "The unit says when its filter needs cleaning." },
-  { dp: "103", label: "Fresh-air filter", on: "Clogged", off: "OK", hint: "Only for models with a fresh-air module." },
   { dp: "112", label: "Unit's own schedule", on: "On", off: "Off", hint: "A timer set on the unit itself, such as Reservation in Smart Life. Separate from this app's Schedule." },
 ];
 

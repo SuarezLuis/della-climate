@@ -1,3 +1,15 @@
+import type { Unit } from "./units";
+
+// The setpoints the unit takes (Della Optima manual: 61–88°F / 16–31°C); it doesn't answer a write outside them
+const SETPOINT_RANGE = { F: [61, 88], C: [16, 31] } as const;
+
+// The setpoint to send for the target and how far steering may move it, all inside what the unit takes
+export const setpointBounds = (base: number, maxOffset: number, unit: Unit) => {
+  const [lowestTaken, highestTaken] = SETPOINT_RANGE[unit];
+  const clamp = (value: number) => Math.min(highestTaken, Math.max(lowestTaken, value));
+  return { base: clamp(base), lowest: clamp(base - maxOffset), highest: clamp(base + maxOffset) };
+};
+
 export type ControlInput = {
   room: number | null;
   target: number;
