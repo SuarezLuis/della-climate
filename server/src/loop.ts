@@ -60,6 +60,10 @@ const deviceNumber = (dps: DataPoints, dataPoint: string, scale: number) => {
   return typeof raw === "number" ? raw / scale : null;
 };
 
+// Units like the Della send the setpoint in tenths but the room temperature in whole degrees, so the scale is only the setpoint's
+// ponytail: current reading assumed whole degrees; add a separate scale if a unit sends it in tenths
+export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber(dps, settings.device.dps.current, 1);
+
 const readRoom = async (settings: Settings) => {
   if (!settings.sensor.url) return null;
   return convert(await readSensor(settings.sensor.url), settings.sensor.unit, settings.unit);
@@ -95,14 +99,14 @@ export const steer = async (device: Device, settings: Settings, room: number | n
 };
 
 const record = (now: number, settings: Settings, room: number | null, steered: Steered | null) => {
-  const { dps: dataPoints, scale, unit } = settings.device;
+  const { dps: dataPoints, unit } = settings.device;
   const celsius = (value: number | null, from: Unit) => (value === null ? null : convert(value, from, "C"));
-  const unitReading = steered ? deviceNumber(steered.dps, dataPoints.current, scale) : null;
+  const reading = steered ? unitReading(steered.dps, settings) : null;
   const power = steered ? Number(steered.dps[dataPoints.power] === true) : null;
   db.prepare("INSERT OR REPLACE INTO readings (ts, room, unit_temp, target, setpoint, power) VALUES (?, ?, ?, ?, ?, ?)").run(
     now,
     celsius(room, settings.unit),
-    celsius(unitReading, unit),
+    celsius(reading, unit),
     convert(settings.target, settings.unit, "C"),
     celsius(steered?.setpoint ?? null, unit),
     power,
@@ -111,7 +115,7 @@ const record = (now: number, settings: Settings, room: number | null, steered: S
 };
 
 const toStatus = (now: number, settings: Settings, room: number | null, steered: Steered | null, errors: string[]): Status => {
-  const { dps: dataPoints, scale, unit } = settings.device;
+  const { dps: dataPoints, unit } = settings.device;
   const toApp = (value: number | null) => (value === null ? null : convert(value, unit, settings.unit));
   return {
     unit: settings.unit,
@@ -119,7 +123,7 @@ const toStatus = (now: number, settings: Settings, room: number | null, steered:
     room,
     power: steered ? steered.dps[dataPoints.power] === true : null,
     setpoint: toApp(steered?.setpoint ?? null),
-    unitReading: toApp(steered ? deviceNumber(steered.dps, dataPoints.current, scale) : null),
+    unitReading: toApp(steered ? unitReading(steered.dps, settings) : null),
     offset: steered ? steered.setpoint - Math.round(convert(settings.target, settings.unit, unit)) : null,
     lastChangeAt: steered?.changed ? now : status.lastChangeAt,
     dps: steered?.dps ?? null,

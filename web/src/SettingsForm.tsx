@@ -59,7 +59,7 @@ export const SettingsForm = ({ settings, dps, onSaved }: Props) => {
             <Select label="Protocol version" data={VERSIONS} value={form.device.version} onChange={(value) => setDevice({ version: pick(VERSIONS, value) ?? form.device.version })} />
             <Select label="Its temperature unit" data={UNIT_OPTIONS} value={form.device.unit} onChange={(value) => setDevice({ unit: pick(UNITS, value) ?? form.device.unit })} />
           </Group>
-          <Select label="How it sends temperatures" data={SCALE_OPTIONS} value={String(form.device.scale)} onChange={(value) => setDevice({ scale: value === "10" ? 10 : 1 })} />
+          <Select label="How it sends the setpoint" data={SCALE_OPTIONS} value={String(form.device.scale)} onChange={(value) => setDevice({ scale: value === "10" ? 10 : 1 })} />
           <Group grow>
             <TextInput label="Power data point" value={form.device.dps.power} onChange={(event) => setDataPoint("power", event.currentTarget.value.trim())} />
             <TextInput label="Setpoint data point" value={form.device.dps.setpoint} onChange={(event) => setDataPoint("setpoint", event.currentTarget.value.trim())} />
