@@ -94,7 +94,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   resetPending = false;
   if (next === current) return { dps, setpoint: current, changed: false };
 
-  await device.write(dataPoints.setpoint, next * scale);
+  await device.write({ [dataPoints.setpoint]: next * scale });
   return { dps: { ...dps, [dataPoints.setpoint]: next * scale }, setpoint: next, changed: true };
 };
 

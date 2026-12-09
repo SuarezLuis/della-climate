@@ -8,6 +8,6 @@ declare module "tuyapi" {
     connect(): Promise<boolean>;
     disconnect(): void;
     get(options: { schema: true }): Promise<unknown>;
-    set(options: { dps: number; set: boolean | number | string }): Promise<unknown>;
+    set(options: { multiple: true; data: Record<string, boolean | number | string> }): Promise<unknown>;
   }
 }

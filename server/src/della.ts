@@ -7,7 +7,7 @@ export type DataPoints = Record<string, unknown>;
 
 export type Device = {
   read: () => Promise<DataPoints>;
-  write: (dataPoint: string, value: number) => Promise<void>;
+  write: (dps: Record<string, number | string | boolean>) => Promise<void>;
 };
 
 const TIMEOUT_MS = 15_000;
@@ -34,8 +34,8 @@ export const withDevice = <T>(config: DeviceConfig, work: (device: Device) => Pr
         if (!parsed.success) throw new Error("sent a status with no data points; check the device ID, key and protocol version");
         return parsed.data.dps;
       },
-      write: async (dataPoint, value) => {
-        await tuya.set({ dps: Number(dataPoint), set: value });
+      write: async (dps) => {
+        await tuya.set({ multiple: true, data: dps });
       },
     };
 
