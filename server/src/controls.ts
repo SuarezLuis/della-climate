@@ -2,7 +2,8 @@
 // Each option lists every data point it writes; the live value is the first option the unit's data points all match.
 // ponytail: fixed to the Della; move into Settings if another unit needs different numbers
 export type DataPointValue = string | number | boolean;
-export type Option = { value: string; label: string; dps: Record<string, DataPointValue> };
+// covers: for airflow, the fixed positions (1-5) the option points at or sweeps across
+export type Option = { value: string; label: string; dps: Record<string, DataPointValue>; covers?: [number, number] };
 // more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
 export type Control = { name: string; label: string; options: Option[]; more?: true };
 
@@ -10,9 +11,9 @@ const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
-const direction = (flowDp: string, fixDp: string, flows: string[], fixes: string[]): Option[] => [
-  ...flows.map((label, i) => ({ value: `flow-${i + 1}`, label, dps: { [flowDp]: String(i + 1), [fixDp]: "0" } })),
-  ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) } })),
+const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number]>, fixes: string[]): Option[] => [
+  ...flows.map(([label, from, to], i) => ({ value: `flow-${i + 1}`, label, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
+  ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) }, covers: [i + 1, i + 1] as [number, number] })),
 ];
 
 export const CONTROLS: Control[] = [
@@ -55,7 +56,7 @@ export const CONTROLS: Control[] = [
     options: direction(
       "113",
       "126",
-      ["Swing up and down", "Swing high", "Swing low"],
+      [["Swing up and down", 1, 5], ["Swing high", 1, 3], ["Swing low", 3, 5]],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
     ),
   },
@@ -65,7 +66,7 @@ export const CONTROLS: Control[] = [
     options: direction(
       "114",
       "127",
-      ["Swing left and right", "Swing left", "Swing middle", "Swing right"],
+      [["Swing left and right", 1, 5], ["Swing left", 1, 3], ["Swing middle", 2, 4], ["Swing right", 3, 5]],
       ["Fixed left", "Fixed left of center", "Fixed center", "Fixed right of center", "Fixed right"],
     ),
   },

@@ -2,10 +2,13 @@ import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagOn, faults, STATUS } from 
 import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Card, Divider, Group, Select, SimpleGrid, Switch, Table, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AirflowPicker } from "./AirflowPicker";
 import { setControl } from "./api";
 import { Stat } from "./Stat";
 
 type Props = { dps: DataPoints | null };
+
+const AIRFLOW = ["vertical", "horizontal"];
 
 export const ControlsCard = ({ dps }: Props) => {
   const queryClient = useQueryClient();
@@ -15,7 +18,7 @@ export const ControlsCard = ({ dps }: Props) => {
   });
 
   const selects = (more: boolean) =>
-    CONTROLS.filter((control) => (control.more ?? false) === more).map((control) => (
+    CONTROLS.filter((control) => (control.more ?? false) === more && !AIRFLOW.includes(control.name)).map((control) => (
       <Select
         key={control.name}
         label={control.label}
@@ -40,6 +43,18 @@ export const ControlsCard = ({ dps }: Props) => {
         </Alert>
       )}
       <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(false)}</SimpleGrid>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} mt="lg">
+        {CONTROLS.filter((control) => AIRFLOW.includes(control.name)).map((control) => (
+          <AirflowPicker
+            key={control.name}
+            control={control}
+            side={control.name === "vertical"}
+            value={dps ? currentValue(control, dps) : null}
+            disabled={!dps || set.isPending}
+            onPick={(value) => set.mutate({ name: control.name, value })}
+          />
+        ))}
+      </SimpleGrid>
       <Group mt="lg">
         {FLAGS.map((flag) => (
           <Switch
