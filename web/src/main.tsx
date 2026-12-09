@@ -13,10 +13,7 @@ if (!root) throw new Error("Missing #root element in index.html");
 
 createRoot(root).render(
   <StrictMode>
-    <MantineProvider
-      defaultColorScheme="auto"
-      theme={{ cursorType: "pointer" }}
-    >
+    <MantineProvider defaultColorScheme="auto" theme={{ cursorType: "pointer" }}>
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

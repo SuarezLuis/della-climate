@@ -2,20 +2,7 @@ import type { StatusResponse } from "@della-climate/server/index";
 import type { Settings } from "@della-climate/server/settings";
 import { steering, type Steering } from "@della-climate/server/control";
 import { switchUnit } from "@della-climate/server/units";
-import {
-  ActionIcon,
-  Alert,
-  Button,
-  Card,
-  Group,
-  Paper,
-  SegmentedControl,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Text,
-  Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Alert, Button, Card, Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveSettings, takeOver } from "./api";
 import { formatTemp, timeAgo } from "./format";
@@ -35,23 +22,14 @@ const STEERING: Record<Steering, { label: string; color: string }> = {
   holding: { label: "App in control: at your target", color: "green" },
 };
 
-const steeringDetail = (
-  state: Steering,
-  offset: number | null,
-  deviceUnit: string,
-) => {
+const steeringDetail = (state: Steering, offset: number | null, deviceUnit: string) => {
   const degrees = `${Math.abs(offset ?? 0)}°${deviceUnit}`;
-  if (state === "cooler")
-    return `Its setpoint is ${degrees} below your target.`;
-  if (state === "warmer")
-    return `Its setpoint is ${degrees} above your target.`;
+  if (state === "cooler") return `Its setpoint is ${degrees} below your target.`;
+  if (state === "warmer") return `Its setpoint is ${degrees} above your target.`;
   if (state === "holding") return "Sending your target as is.";
-  if (state === "manual")
-    return "The setpoint was changed outside the app, so steering stepped back.";
-  if (state === "fan")
-    return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
-  if (state === "no-sensor")
-    return "Sending your plain target until the sensor answers.";
+  if (state === "manual") return "The setpoint was changed outside the app, so steering stepped back.";
+  if (state === "fan") return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
+  if (state === "no-sensor") return "Sending your plain target until the sensor answers.";
   if (state === "watching") return "The mini-split runs on its own settings.";
   return null;
 };
@@ -70,8 +48,7 @@ export const NowCard = ({ data }: Props) => {
   const { settings, status } = data;
   const { unit } = settings;
   const step = unit === "F" ? 1 : 0.5;
-  const update = (changes: Partial<Settings>) =>
-    save.mutate({ ...settings, ...changes });
+  const update = (changes: Partial<Settings>) => save.mutate({ ...settings, ...changes });
   const state = steering({
     enabled: settings.enabled,
     power: status.power,
@@ -119,31 +96,17 @@ export const NowCard = ({ data }: Props) => {
                   { value: "C", label: "°C" },
                 ]}
                 value={unit}
-                onChange={(value) =>
-                  save.mutate(switchUnit(settings, value === "C" ? "C" : "F"))
-                }
+                onChange={(value) => save.mutate(switchUnit(settings, value === "C" ? "C" : "F"))}
               />
             </Group>
             <Group gap="sm" wrap="nowrap">
-              <ActionIcon
-                variant="default"
-                size="xl"
-                radius="xl"
-                aria-label="Lower the target"
-                onClick={() => update({ target: settings.target - step })}
-              >
+              <ActionIcon variant="default" size="xl" radius="xl" aria-label="Lower the target" onClick={() => update({ target: settings.target - step })}>
                 −
               </ActionIcon>
               <Text fz={40} fw={600} miw={120} ta="center" lh={1}>
                 {formatTemp(settings.target, unit)}
               </Text>
-              <ActionIcon
-                variant="default"
-                size="xl"
-                radius="xl"
-                aria-label="Raise the target"
-                onClick={() => update({ target: settings.target + step })}
-              >
+              <ActionIcon variant="default" size="xl" radius="xl" aria-label="Raise the target" onClick={() => update({ target: settings.target + step })}>
                 +
               </ActionIcon>
             </Group>
@@ -170,28 +133,13 @@ export const NowCard = ({ data }: Props) => {
                   w={260}
                   withArrow
                 >
-                  <Button
-                    loading={take.isPending}
-                    onClick={() => take.mutate()}
-                  >
+                  <Button loading={take.isPending} onClick={() => take.mutate()}>
                     Take over
                   </Button>
                 </Tooltip>
               )}
-              <Tooltip
-                label="Steer the mini-split from the room sensor. When off, the app only watches and records."
-                multiline
-                w={240}
-                withArrow
-              >
-                <Switch
-                  size="md"
-                  aria-label="Steer the mini-split from the room sensor"
-                  checked={settings.enabled}
-                  onChange={(event) =>
-                    update({ enabled: event.currentTarget.checked })
-                  }
-                />
+              <Tooltip label="Steer the mini-split from the room sensor. When off, the app only watches and records." multiline w={240} withArrow>
+                <Switch size="md" aria-label="Steer the mini-split from the room sensor" checked={settings.enabled} onChange={(event) => update({ enabled: event.currentTarget.checked })} />
               </Tooltip>
             </Group>
           </Group>

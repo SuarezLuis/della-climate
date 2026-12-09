@@ -1,29 +1,6 @@
-import {
-  CONTROLS,
-  currentValue,
-  DP_NAMES,
-  FLAGS,
-  flagOn,
-  faults,
-  type Control,
-} from "@della-climate/server/controls";
+import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagOn, faults, type Control } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
-import {
-  Accordion,
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Group,
-  SegmentedControl,
-  Select,
-  SimpleGrid,
-  Slider,
-  Stack,
-  Table,
-  Text,
-  Tooltip,
-} from "@mantine/core";
+import { Accordion, Alert, Button, Card, Chip, Group, SegmentedControl, Select, SimpleGrid, Slider, Stack, Table, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AirflowPicker } from "./AirflowPicker";
@@ -43,21 +20,11 @@ const FAN = control("fan");
 const SPEEDS = FAN.options.filter((option) => option.value !== "auto");
 const AIRFLOW = ["vertical", "horizontal"];
 const MAIN = ["power", "mode", "fan", ...AIRFLOW];
-const RARE = CONTROLS.filter(
-  (candidate) => !MAIN.includes(candidate.name) && !candidate.more,
-);
+const RARE = CONTROLS.filter((candidate) => !MAIN.includes(candidate.name) && !candidate.more);
 const MORE = CONTROLS.filter((candidate) => candidate.more);
 
 // Auto as a chip, the speeds from Quiet to Turbo on a slider; the slider keeps its own value while dragging
-const FanSpeed = ({
-  value,
-  disabled,
-  onPick,
-}: {
-  value: string | null;
-  disabled: boolean;
-  onPick: (value: string) => void;
-}) => {
+const FanSpeed = ({ value, disabled, onPick }: { value: string | null; disabled: boolean; onPick: (value: string) => void }) => {
   const index = SPEEDS.findIndex((option) => option.value === value);
   const [dragging, setDragging] = useState<number | null>(null);
   const shown = dragging ?? Math.max(index, 0);
@@ -74,12 +41,7 @@ const FanSpeed = ({
         </Text>
       </Group>
       <Group gap="md" wrap="nowrap">
-        <Chip
-          size="sm"
-          checked={auto}
-          disabled={disabled}
-          onChange={() => onPick("auto")}
-        >
+        <Chip size="sm" checked={auto} disabled={disabled} onChange={() => onPick("auto")}>
           Auto
         </Chip>
         <Slider
@@ -112,8 +74,7 @@ const FanSpeed = ({
 export const ControlsCard = ({ dps }: Props) => {
   const queryClient = useQueryClient();
   const set = useMutation({
-    mutationFn: ({ name, value }: { name: string; value: string }) =>
-      setControl(name, value),
+    mutationFn: ({ name, value }: { name: string; value: string }) => setControl(name, value),
     onSuccess: () => queryClient.invalidateQueries(),
   });
   const disabled = !dps || set.isPending;
@@ -148,36 +109,20 @@ export const ControlsCard = ({ dps }: Props) => {
             color={power === "on" ? "green" : undefined}
             disabled={disabled || power === null}
             onClick={() => pick("power")(power === "on" ? "off" : "on")}
-            aria-label={
-              power === "on"
-                ? "Turn the mini-split off"
-                : "Turn the mini-split on"
-            }
+            aria-label={power === "on" ? "Turn the mini-split off" : "Turn the mini-split on"}
           >
             ⏻ {power === null ? "Unknown" : power === "on" ? "On" : "Off"}
           </Button>
         </Group>
 
-        {!dps && (
-          <Alert color="gray">
-            Not connected to the mini-split yet. Check the IP, ID and key in
-            Settings.
-          </Alert>
-        )}
+        {!dps && <Alert color="gray">Not connected to the mini-split yet. Check the IP, ID and key in Settings.</Alert>}
         {codes.length > 0 && (
           <Alert color="red" title="The unit reports a fault">
             {codes.join(", ")}: look the code up in the unit's manual.
           </Alert>
         )}
-        {dps?.["131"] === true && (
-          <Alert color="yellow">The unit says its filter needs cleaning.</Alert>
-        )}
-        {dps?.["112"] === true && (
-          <Alert color="gray">
-            A timer is set on the unit itself (Reservation in Smart Life). It
-            runs separately from this app's Schedule.
-          </Alert>
-        )}
+        {dps?.["131"] === true && <Alert color="yellow">The unit says its filter needs cleaning.</Alert>}
+        {dps?.["112"] === true && <Alert color="gray">A timer is set on the unit itself (Reservation in Smart Life). It runs separately from this app's Schedule.</Alert>}
 
         <Stack gap={6}>
           <Text size="sm" fw={500}>
@@ -195,22 +140,11 @@ export const ControlsCard = ({ dps }: Props) => {
           />
         </Stack>
 
-        <FanSpeed
-          value={valueOf(FAN)}
-          disabled={disabled}
-          onPick={pick("fan")}
-        />
+        <FanSpeed value={valueOf(FAN)} disabled={disabled} onPick={pick("fan")} />
 
         <SimpleGrid cols={{ base: 1, xs: 2 }}>
           {AIRFLOW.map((name) => (
-            <AirflowPicker
-              key={name}
-              control={control(name)}
-              side={name === "vertical"}
-              value={valueOf(control(name))}
-              disabled={disabled}
-              onPick={pick(name)}
-            />
+            <AirflowPicker key={name} control={control(name)} side={name === "vertical"} value={valueOf(control(name))} disabled={disabled} onPick={pick(name)} />
           ))}
         </SimpleGrid>
 
@@ -220,23 +154,12 @@ export const ControlsCard = ({ dps }: Props) => {
           </Text>
           <Group gap="xs">
             {FLAGS.map((flag) => (
-              <Tooltip
-                key={flag.name}
-                label={flag.hint}
-                multiline
-                w={240}
-                withArrow
-                events={{ hover: true, focus: true, touch: false }}
-              >
+              <Tooltip key={flag.name} label={flag.hint} multiline w={240} withArrow events={{ hover: true, focus: true, touch: false }}>
                 <Chip
                   size="sm"
                   checked={dps ? flagOn(dps, flag.bit) === true : false}
-                  disabled={
-                    disabled || (dps !== null && flagOn(dps, flag.bit) === null)
-                  }
-                  onChange={(checked) =>
-                    pick(flag.name)(checked ? "on" : "off")
-                  }
+                  disabled={disabled || (dps !== null && flagOn(dps, flag.bit) === null)}
+                  onChange={(checked) => pick(flag.name)(checked ? "on" : "off")}
                 >
                   {flag.label}
                 </Chip>
@@ -251,8 +174,7 @@ export const ControlsCard = ({ dps }: Props) => {
             <Accordion.Panel>
               <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(RARE)}</SimpleGrid>
               <Text size="sm" c="dimmed" mt="lg" mb="sm">
-                The unit accepts these, but Smart Life has no button for them.
-                Some may do nothing on this model.
+                The unit accepts these, but Smart Life has no button for them. Some may do nothing on this model.
               </Text>
               <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(MORE)}</SimpleGrid>
             </Accordion.Panel>
@@ -268,9 +190,7 @@ export const ControlsCard = ({ dps }: Props) => {
                       <Table.Tr key={dp}>
                         <Table.Td>{dp}</Table.Td>
                         <Table.Td>{DP_NAMES[dp] ?? "Unknown"}</Table.Td>
-                        <Table.Td ff="monospace">
-                          {JSON.stringify(value)}
-                        </Table.Td>
+                        <Table.Td ff="monospace">{JSON.stringify(value)}</Table.Td>
                       </Table.Tr>
                     ))}
                 </Table.Tbody>

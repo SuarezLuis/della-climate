@@ -11,8 +11,7 @@ export type Control = { name: string; label: string; options: Option[]; more?: t
 
 export const MODE_DP = "4";
 
-const single = (dp: string, choices: Array<[string, string]>): Option[] =>
-  choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
+const single = (dp: string, choices: Array<[string, string]>): Option[] => choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
 const direction = (flowDp: string, fixDp: string, flows: Array<[string, string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
@@ -118,7 +117,16 @@ export const CONTROLS: Control[] = [
       ["child", "Child"],
     ]),
   },
-  { name: "unitDisplay", label: "Unit shows", hint: "Which unit the indoor display uses. Steering is only tested with °F.", more: true, options: single("19", [["f", "°F"], ["c", "°C"]]) },
+  {
+    name: "unitDisplay",
+    label: "Unit shows",
+    hint: "Which unit the indoor display uses. Steering is only tested with °F.",
+    more: true,
+    options: single("19", [
+      ["f", "°F"],
+      ["c", "°C"],
+    ]),
+  },
   {
     name: "comfortWind",
     label: "Hot wind / cool-feel wind",
@@ -134,7 +142,12 @@ export const CONTROLS: Control[] = [
     label: "Eco (savings) mode",
     hint: "Saves energy by holding the eco fixed temperature below. May do nothing on this model.",
     more: true,
-    options: single("119", [["0", "Off"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]]),
+    options: single("119", [
+      ["0", "Off"],
+      ["1", "Level 1"],
+      ["2", "Level 2"],
+      ["3", "Level 3"],
+    ]),
   },
   {
     name: "ecoTemp",
@@ -148,14 +161,26 @@ export const CONTROLS: Control[] = [
     label: "Power level",
     hint: "A power setting the unit accepts but Smart Life never shows. What it does on this model is unknown.",
     more: true,
-    options: single("129", [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]]),
+    options: single("129", [
+      ["1", "1"],
+      ["2", "2"],
+      ["3", "3"],
+      ["4", "4"],
+      ["5", "5"],
+    ]),
   },
   {
     name: "freshAir",
     label: "Fresh-air intake",
     hint: "Only for models with a fresh-air module, which pulls in outside air.",
     more: true,
-    options: single("102", [["off", "Off"], ["auto", "Auto"], ["low", "Low"], ["mid", "Medium"], ["strong", "Strong"]]),
+    options: single("102", [
+      ["off", "Off"],
+      ["auto", "Auto"],
+      ["low", "Low"],
+      ["mid", "Medium"],
+      ["strong", "Strong"],
+    ]),
   },
 ];
 
@@ -179,8 +204,7 @@ export const flagOn = (dps: Record<string, unknown>, bit: number) => {
   return bits === null ? null : (bits & bit) !== 0;
 };
 
-const findOption = (name: string, value: string) =>
-  CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
+const findOption = (name: string, value: string) => CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
 
 // What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value
 export const planControl = (name: string, value: string) => {
@@ -196,8 +220,7 @@ export const planControl = (name: string, value: string) => {
   };
 };
 
-export const currentValue = (control: Control, dps: Record<string, unknown>) =>
-  control.options.find((option) => Object.entries(option.dps).every(([dp, value]) => dps[dp] === value))?.value ?? null;
+export const currentValue = (control: Control, dps: Record<string, unknown>) => control.options.find((option) => Object.entries(option.dps).every(([dp, value]) => dps[dp] === value))?.value ?? null;
 
 // Fault bitmaps: bit n set means the nth code in Tuya's model for this unit
 const FAULT_CODES: Record<string, string[]> = {

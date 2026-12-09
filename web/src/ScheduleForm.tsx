@@ -1,18 +1,6 @@
 import { DAYS, type ScheduleEntry } from "@della-climate/server/schedule";
 import type { PublicSettings } from "@della-climate/server/settings";
-import {
-  ActionIcon,
-  Alert,
-  Button,
-  Chip,
-  Group,
-  NumberInput,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { ActionIcon, Alert, Button, Chip, Group, NumberInput, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveSettings } from "./api";
@@ -32,54 +20,27 @@ export const ScheduleForm = ({ settings, onSaved }: Props) => {
   const queryClient = useQueryClient();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const save = useMutation({
-    mutationFn: () =>
-      saveSettings({
-        ...settings,
-        timezone,
-        schedule: [...entries].sort((a, b) => a.time.localeCompare(b.time)),
-      }),
+    mutationFn: () => saveSettings({ ...settings, timezone, schedule: [...entries].sort((a, b) => a.time.localeCompare(b.time)) }),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
       onSaved();
     },
   });
   const update = (index: number, changes: Partial<ScheduleEntry>) =>
-    setEntries((current) =>
-      current.map((entry, i) =>
-        i === index ? { ...entry, ...changes } : entry,
-      ),
-    );
-  const add = () =>
-    setEntries((current) => [
-      ...current,
-      {
-        time: "07:00",
-        days: [1, 2, 3, 4, 5],
-        target: settings.target,
-        power: null,
-      },
-    ]);
+    setEntries((current) => current.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
+  const add = () => setEntries((current) => [...current, { time: "07:00", days: [1, 2, 3, 4, 5], target: settings.target, power: null }]);
 
   return (
     <Stack>
       <Text size="sm" c="dimmed">
-        Each entry runs at its time on the days you pick: it sets the target,
-        turns the unit on or off, or both. Times are in {timezone}.
+        Each entry runs at its time on the days you pick: it sets the target, turns the unit on or off, or both. Times are in {timezone}.
       </Text>
       {entries.length === 0 && <Text c="dimmed">No entries yet.</Text>}
       {entries.map((entry, index) => (
         <Paper key={index} withBorder p="sm">
           <Stack gap="xs">
             <Group align="flex-end" gap="sm">
-              <TextInput
-                type="time"
-                label="Time"
-                w={120}
-                value={entry.time}
-                onChange={(event) =>
-                  update(index, { time: event.currentTarget.value })
-                }
-              />
+              <TextInput type="time" label="Time" w={120} value={entry.time} onChange={(event) => update(index, { time: event.currentTarget.value })} />
               <NumberInput
                 label={`Target (°${settings.unit})`}
                 placeholder="Leave as is"
@@ -87,11 +48,7 @@ export const ScheduleForm = ({ settings, onSaved }: Props) => {
                 step={settings.unit === "F" ? 1 : 0.5}
                 decimalScale={1}
                 value={entry.target ?? ""}
-                onChange={(value) =>
-                  update(index, {
-                    target: typeof value === "number" ? value : null,
-                  })
-                }
+                onChange={(value) => update(index, { target: typeof value === "number" ? value : null })}
               />
               <Select
                 label="Power"
@@ -99,29 +56,13 @@ export const ScheduleForm = ({ settings, onSaved }: Props) => {
                 data={POWER}
                 allowDeselect={false}
                 value={entry.power ?? ""}
-                onChange={(value) =>
-                  update(index, {
-                    power: value === "on" || value === "off" ? value : null,
-                  })
-                }
+                onChange={(value) => update(index, { power: value === "on" || value === "off" ? value : null })}
               />
-              <ActionIcon
-                variant="subtle"
-                color="red"
-                size="lg"
-                aria-label="Remove this entry"
-                onClick={() =>
-                  setEntries((current) => current.filter((_, i) => i !== index))
-                }
-              >
+              <ActionIcon variant="subtle" color="red" size="lg" aria-label="Remove this entry" onClick={() => setEntries((current) => current.filter((_, i) => i !== index))}>
                 ✕
               </ActionIcon>
             </Group>
-            <Chip.Group
-              multiple
-              value={entry.days.map(String)}
-              onChange={(days) => update(index, { days: days.map(Number) })}
-            >
+            <Chip.Group multiple value={entry.days.map(String)} onChange={(days) => update(index, { days: days.map(Number) })}>
               <Group gap={6}>
                 {WEEK.map((day) => (
                   <Chip key={day} value={String(day)} size="xs">

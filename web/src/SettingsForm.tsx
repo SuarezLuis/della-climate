@@ -1,19 +1,6 @@
 import type { PublicSettings, Settings } from "@della-climate/server/settings";
 import { switchUnit, type Unit } from "@della-climate/server/units";
-import {
-  Accordion,
-  Alert,
-  Button,
-  Fieldset,
-  Group,
-  NumberInput,
-  PasswordInput,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Accordion, Alert, Button, Fieldset, Group, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveSettings } from "./api";
@@ -61,12 +48,8 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
       ...current,
       sensor: { ...current.sensor, ...changes },
     }));
-  const setNumber = (
-    name: "deadband" | "maxOffset" | "minIntervalMinutes",
-    value: number | string,
-  ) => {
-    if (typeof value === "number")
-      setForm((current) => ({ ...current, [name]: value }));
+  const setNumber = (name: "deadband" | "maxOffset" | "minIntervalMinutes", value: number | string) => {
+    if (typeof value === "number") setForm((current) => ({ ...current, [name]: value }));
   };
   const changeUnit = (unit: Unit | undefined) => {
     if (unit) setForm((current) => switchUnit(current, unit));
@@ -76,37 +59,18 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
     <Stack>
       <Fieldset legend="Mini-split">
         <Stack gap="sm">
-          <TextInput
-            label="IP address"
-            placeholder="e.g. 192.168.1.50"
-            value={form.device.ip}
-            onChange={(event) =>
-              setDevice({ ip: event.currentTarget.value.trim() })
-            }
-          />
-          <TextInput
-            label="Device ID"
-            value={form.device.id}
-            onChange={(event) =>
-              setDevice({ id: event.currentTarget.value.trim() })
-            }
-          />
+          <TextInput label="IP address" placeholder="e.g. 192.168.1.50" value={form.device.ip} onChange={(event) => setDevice({ ip: event.currentTarget.value.trim() })} />
+          <TextInput label="Device ID" value={form.device.id} onChange={(event) => setDevice({ id: event.currentTarget.value.trim() })} />
           <PasswordInput
             label="Local key"
             description="From the tinytuya wizard. Stays on your Umbrel."
-            placeholder={
-              settings.hasKey ? "Saved. Leave empty to keep it." : ""
-            }
+            placeholder={settings.hasKey ? "Saved. Leave empty to keep it." : ""}
             value={form.device.key}
-            onChange={(event) =>
-              setDevice({ key: event.currentTarget.value.trim() })
-            }
+            onChange={(event) => setDevice({ key: event.currentTarget.value.trim() })}
           />
           <Accordion variant="contained">
             <Accordion.Item value="advanced">
-              <Accordion.Control>
-                Advanced: protocol and data points
-              </Accordion.Control>
+              <Accordion.Control>Advanced: protocol and data points</Accordion.Control>
               <Accordion.Panel>
                 <Stack gap="sm">
                   <Group grow>
@@ -131,46 +95,14 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
                       }
                     />
                   </Group>
-                  <Select
-                    label="How it sends the setpoint"
-                    data={SCALE_OPTIONS}
-                    value={String(form.device.scale)}
-                    onChange={(value) =>
-                      setDevice({ scale: value === "10" ? 10 : 1 })
-                    }
-                  />
+                  <Select label="How it sends the setpoint" data={SCALE_OPTIONS} value={String(form.device.scale)} onChange={(value) => setDevice({ scale: value === "10" ? 10 : 1 })} />
                   <Group grow>
-                    <TextInput
-                      label="Power data point"
-                      value={form.device.dps.power}
-                      onChange={(event) =>
-                        setDataPoint("power", event.currentTarget.value.trim())
-                      }
-                    />
-                    <TextInput
-                      label="Setpoint data point"
-                      value={form.device.dps.setpoint}
-                      onChange={(event) =>
-                        setDataPoint(
-                          "setpoint",
-                          event.currentTarget.value.trim(),
-                        )
-                      }
-                    />
-                    <TextInput
-                      label="Its reading data point"
-                      value={form.device.dps.current}
-                      onChange={(event) =>
-                        setDataPoint(
-                          "current",
-                          event.currentTarget.value.trim(),
-                        )
-                      }
-                    />
+                    <TextInput label="Power data point" value={form.device.dps.power} onChange={(event) => setDataPoint("power", event.currentTarget.value.trim())} />
+                    <TextInput label="Setpoint data point" value={form.device.dps.setpoint} onChange={(event) => setDataPoint("setpoint", event.currentTarget.value.trim())} />
+                    <TextInput label="Its reading data point" value={form.device.dps.current} onChange={(event) => setDataPoint("current", event.currentTarget.value.trim())} />
                   </Group>
                   <Text size="sm" c="dimmed">
-                    The unit's live values are under "All data points" on the
-                    main page.
+                    The unit's live values are under "All data points" on the main page.
                   </Text>
                 </Stack>
               </Accordion.Panel>
@@ -186,29 +118,15 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
             description="Use the sensor's IP address. .local names don't resolve inside the app."
             placeholder="e.g. http://192.168.1.60/sensor/temperature"
             value={form.sensor.url}
-            onChange={(event) =>
-              setSensor({ url: event.currentTarget.value.trim() })
-            }
+            onChange={(event) => setSensor({ url: event.currentTarget.value.trim() })}
           />
-          <Select
-            label="It reports in"
-            data={UNIT_OPTIONS}
-            value={form.sensor.unit}
-            onChange={(value) =>
-              setSensor({ unit: pick(UNITS, value) ?? form.sensor.unit })
-            }
-          />
+          <Select label="It reports in" data={UNIT_OPTIONS} value={form.sensor.unit} onChange={(value) => setSensor({ unit: pick(UNITS, value) ?? form.sensor.unit })} />
         </Stack>
       </Fieldset>
 
       <Fieldset legend="Steering">
         <Stack gap="sm">
-          <Select
-            label="Show temperatures in"
-            data={UNIT_OPTIONS}
-            value={form.unit}
-            onChange={(value) => changeUnit(pick(UNITS, value))}
-          />
+          <Select label="Show temperatures in" data={UNIT_OPTIONS} value={form.unit} onChange={(value) => changeUnit(pick(UNITS, value))} />
           <NumberInput
             label={`Deadband (°${form.unit})`}
             description="How far the room may drift from the target before the setpoint moves."

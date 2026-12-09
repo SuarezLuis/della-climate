@@ -1,14 +1,4 @@
-import {
-  Alert,
-  Button,
-  Container,
-  Grid,
-  Group,
-  Loader,
-  Modal,
-  Stack,
-  Title,
-} from "@mantine/core";
+import { Alert, Button, Container, Grid, Group, Loader, Modal, Stack, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { fetchStatus } from "./api";
@@ -27,8 +17,7 @@ export const App = () => {
     refetchInterval: 15_000,
   });
   const data = status.data;
-  const needsSetup =
-    data !== undefined && (!data.settings.hasKey || !data.settings.sensor.url);
+  const needsSetup = data !== undefined && (!data.settings.hasKey || !data.settings.sensor.url);
 
   return (
     <Container fluid maw={1600} py="lg">
@@ -38,9 +27,7 @@ export const App = () => {
           <Group gap="sm">
             <Button variant="default" onClick={schedule.open} disabled={!data}>
               Schedule
-              {data && data.settings.schedule.length > 0
-                ? ` (${data.settings.schedule.length})`
-                : ""}
+              {data && data.settings.schedule.length > 0 ? ` (${data.settings.schedule.length})` : ""}
             </Button>
             <Button variant="default" onClick={open} disabled={!data}>
               Settings
@@ -53,12 +40,7 @@ export const App = () => {
             {status.error.message}
           </Alert>
         )}
-        {needsSetup && (
-          <Alert title="Finish setup">
-            Open Settings to add the mini-split's local key and your room
-            sensor's URL.
-          </Alert>
-        )}
+        {needsSetup && <Alert title="Finish setup">Open Settings to add the mini-split's local key and your room sensor's URL.</Alert>}
         {data && (
           <Grid gap="md">
             <Grid.Col span={{ base: 12, lg: 5 }}>
@@ -76,15 +58,8 @@ export const App = () => {
       <Modal opened={opened} onClose={close} title="Settings" size="lg">
         {data && <SettingsForm settings={data.settings} onSaved={close} />}
       </Modal>
-      <Modal
-        opened={scheduleOpened}
-        onClose={schedule.close}
-        title="Schedule"
-        size="lg"
-      >
-        {data && (
-          <ScheduleForm settings={data.settings} onSaved={schedule.close} />
-        )}
+      <Modal opened={scheduleOpened} onClose={schedule.close} title="Schedule" size="lg">
+        {data && <ScheduleForm settings={data.settings} onSaved={schedule.close} />}
       </Modal>
     </Container>
   );
