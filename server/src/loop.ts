@@ -153,14 +153,16 @@ export const steer = async (device: Device, settings: Settings, room: number | n
 
   if (pickModePending) {
     pickModePending = false;
-    const to = settings.enabled ? pickMode({ room, target: settings.target, deadband: settings.deadband, mode: dps[MODE_DP] }) : null;
+    const { to, park } = settings.enabled
+      ? pickMode({ room, target: settings.target, deadband: settings.deadband, mode: dps[MODE_DP], fallback: settings.fanFallback })
+      : { to: null, park: null };
     if (to) {
       await device.write({ [MODE_DP]: to });
       dps[MODE_DP] = to;
       modeChanged = true;
-      parked = null;
-      saveParked(null);
     }
+    parked = park;
+    saveParked(park);
   }
 
   const mode = dps[MODE_DP];

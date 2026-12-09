@@ -49,14 +49,17 @@ export const nextMode = (input: ModeInput): string | null => {
   return null;
 };
 
-// The mode Take over puts the unit in: cool a warm room, heat a cold one. At the target, cool or heat stays as is and
-// anything else goes by which side the room is on. Never auto, which steers poorly. null means leave the mode alone
-export const pickMode = (input: { room: number | null; target: number; deadband: number; mode: unknown }): Parked | null => {
-  if (input.room === null) return null;
+// The mode Take over puts the unit in: cool a warm room, heat a cold one. At the target, with the fan-only option on,
+// it parks on fan only (park says which mode to go back to once the room drifts); otherwise cool or heat stays as is and
+// anything else goes by which side the room is on. Never auto, which steers poorly. to: null means leave the mode alone
+export const pickMode = (input: { room: number | null; target: number; deadband: number; mode: unknown; fallback: boolean }) => {
+  if (input.room === null) return { to: null, park: null };
   const error = input.room - input.target;
+  const side: Parked = error >= 0 ? "cold" : "hot";
+  if (Math.abs(error) <= input.deadband && input.fallback) return { to: input.mode === FAN_ONLY ? null : FAN_ONLY, park: side };
   const keep = input.mode === "cold" || input.mode === "hot" ? input.mode : null;
-  const want = error > input.deadband ? "cold" : error < -input.deadband ? "hot" : (keep ?? (error >= 0 ? "cold" : "hot"));
-  return want === input.mode ? null : want;
+  const want: Parked = error > input.deadband ? "cold" : error < -input.deadband ? "hot" : (keep ?? side);
+  return { to: want === input.mode ? null : want, park: null };
 };
 
 export type Steering = "watching" | "unreachable" | "off" | "manual" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";

@@ -109,7 +109,7 @@ describe("nextMode", () => {
 });
 
 describe("pickMode", () => {
-  const pick = (room: number | null, mode: string) => pickMode({ room, target: 74, deadband: 0.5, mode });
+  const pick = (room: number | null, mode: string) => pickMode({ room, target: 74, deadband: 0.5, mode, fallback: false }).to;
 
   it("cools a warm room and heats a cold one, leaving a mode that already fits", () => {
     expect(pick(77, "hot")).toBe("cold");
@@ -121,6 +121,12 @@ describe("pickMode", () => {
     expect(pick(74.2, "hot")).toBeNull();
     expect(pick(74.2, "auto")).toBe("cold");
     expect(pick(73.8, "wind")).toBe("hot");
+  });
+
+  it("at the target with the fan-only option on, parks on fan only and remembers which way to go back", () => {
+    expect(pickMode({ room: 74.2, target: 74, deadband: 0.5, mode: "hot", fallback: true })).toEqual({ to: "wind", park: "cold" });
+    expect(pickMode({ room: 73.8, target: 74, deadband: 0.5, mode: "wind", fallback: true })).toEqual({ to: null, park: "hot" });
+    expect(pickMode({ room: 77, target: 74, deadband: 0.5, mode: "hot", fallback: true })).toEqual({ to: "cold", park: null });
   });
 
   it("leaves the mode alone without a room reading", () => {

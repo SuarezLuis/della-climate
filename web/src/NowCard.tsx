@@ -111,7 +111,7 @@ export const NowCard = ({ data }: Props) => {
         )}
         {state === "manual" && (
           <Tooltip
-            label="Steer from the room sensor again: the unit goes straight to your target, and to Cool or Heat, whichever the room needs."
+            label="Steer from the room sensor again: the unit goes straight to your target, and to Cool or Heat, whichever the room needs. If the room is already at the target and the fan-only option is on, it rests on Fan only until the room drifts."
             multiline
             w={260}
             withArrow
