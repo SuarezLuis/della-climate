@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTROLS, currentValue, flagOn, planControl } from "./controls";
+import { CONTROLS, currentValue, faults, flagOn, planControl } from "./controls";
 
 const vertical = CONTROLS.find((control) => control.name === "vertical")!;
 
@@ -20,6 +20,15 @@ describe("controls", () => {
     expect(planControl("softWind", "on")?.({ "123": "0018" })).toEqual({ "123": "8018" });
     expect(flagOn({ "123": "0118" }, 0x0100)).toBe(true);
     expect(flagOn({ "123": "0018" }, 0x0020)).toBe(false);
+  });
+
+  it("decodes fault bitmaps into the unit's codes", () => {
+    expect(faults({ "20": 0, "122": 0 })).toEqual([]);
+    expect(faults({ "20": 0b101, "122": 1 })).toEqual(["E0", "E2", "P6"]);
+  });
+
+  it("writes numbers as numbers", () => {
+    expect(planControl("ecoTemp", "28")?.({})).toEqual({ "130": 28 });
   });
 
   it("rejects names and values it doesn't know", () => {

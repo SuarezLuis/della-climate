@@ -1,9 +1,10 @@
 // The Della's own data points, mapped by toggling the real unit and watching what changed (2026-12-09).
 // Each option lists every data point it writes; the live value is the first option the unit's data points all match.
 // ponytail: fixed to the Della; move into Settings if another unit needs different numbers
-export type DataPointValue = string | boolean;
+export type DataPointValue = string | number | boolean;
 export type Option = { value: string; label: string; dps: Record<string, DataPointValue> };
-export type Control = { name: string; label: string; options: Option[] };
+// more: writable on this unit type but has no button in Smart Life, so it may do nothing on this model
+export type Control = { name: string; label: string; options: Option[]; more?: true };
 
 const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
@@ -88,6 +89,40 @@ export const CONTROLS: Control[] = [
       ["child", "Child"],
     ]),
   },
+  { name: "unitDisplay", label: "Unit shows", more: true, options: single("19", [["f", "°F"], ["c", "°C"]]) },
+  {
+    name: "comfortWind",
+    label: "Hot wind / cool-feel wind",
+    more: true,
+    options: [
+      { value: "on", label: "On", dps: { "132": true } },
+      { value: "off", label: "Off", dps: { "132": false } },
+    ],
+  },
+  {
+    name: "eco",
+    label: "Eco (savings) mode",
+    more: true,
+    options: single("119", [["0", "Off"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]]),
+  },
+  {
+    name: "ecoTemp",
+    label: "Eco fixed temperature",
+    more: true,
+    options: [26, 27, 28, 29, 30, 31].map((c) => ({ value: String(c), label: `${c}°C / ${Math.round(c * 1.8 + 32)}°F`, dps: { "130": c } })),
+  },
+  {
+    name: "powerLevel",
+    label: "Power level",
+    more: true,
+    options: single("129", [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]]),
+  },
+  {
+    name: "freshAir",
+    label: "Fresh-air intake",
+    more: true,
+    options: single("102", [["off", "Off"], ["auto", "Auto"], ["low", "Low"], ["mid", "Medium"], ["strong", "Strong"]]),
+  },
 ];
 
 // Data point 123 packs on/off settings into one hex string ("0018" = display and beep on), so a switch rewrites only its bit
@@ -129,3 +164,67 @@ export const planControl = (name: string, value: string) => {
 
 export const currentValue = (control: Control, dps: Record<string, unknown>) =>
   control.options.find((option) => Object.entries(option.dps).every(([dp, value]) => dps[dp] === value))?.value ?? null;
+
+// Fault bitmaps: bit n set means the nth code in Tuya's model for this unit
+const FAULT_CODES: Record<string, string[]> = {
+  "20": ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "EA", "Eb", "EC", "EE", "EF", "EP", "EU", "EH", "EJ", "En", "Ey", "F9", "FA", "H1", "H2", "bd", "PA", "b5", "d4"],
+  "122": ["P6", "P7", "P8", "P9", "PA", "F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "Fb", "FC", "FE", "FF", "FH", "FP", "FU", "Fj", "Fn", "Fy", "bf", "bc", "bj"],
+};
+
+export const faults = (dps: Record<string, unknown>) =>
+  Object.entries(FAULT_CODES).flatMap(([dp, codes]) => {
+    const bits = dps[dp];
+    return typeof bits === "number" ? codes.filter((_, i) => Math.floor(bits / 2 ** i) % 2 === 1) : [];
+  });
+
+// Read-only states worth showing; true means the warning applies
+export const STATUS = [
+  { dp: "131", label: "Filter", on: "Needs cleaning", off: "OK" },
+  { dp: "103", label: "Fresh-air filter", on: "Clogged", off: "OK" },
+  { dp: "112", label: "Unit's own schedule", on: "On", off: "Off" },
+];
+
+// Every data point in Tuya's model for this unit, for the raw table
+export const DP_NAMES: Record<string, string> = {
+  "1": "Power",
+  "2": "Setpoint °C (tenths)",
+  "3": "Unit temperature °C",
+  "4": "Mode",
+  "5": "Fan speed",
+  "18": "Humidity % (no sensor on this model)",
+  "19": "Display unit",
+  "20": "Faults (E codes)",
+  "23": "Unit temperature °F",
+  "24": "Setpoint °F (tenths)",
+  "101": "PM2.5 (no sensor on this model)",
+  "102": "Fresh-air intake",
+  "103": "Fresh-air filter clogged",
+  "104": "Serial and software version",
+  "105": "Sleep",
+  "106": "Setpoint upper limit °C (tenths)",
+  "107": "Setpoint upper limit °F (tenths)",
+  "108": "Setpoint lower limit °C (tenths)",
+  "109": "Setpoint lower limit °F (tenths)",
+  "110": "Feature flags",
+  "111": "Unit's own schedule data",
+  "112": "Unit's own schedule on",
+  "113": "Up-down swing",
+  "114": "Left-right swing",
+  "115": "Energy used (whole part)",
+  "116": "Energy used (fractional part)",
+  "119": "Eco (savings) mode",
+  "120": "Power limit (GEN mode)",
+  "122": "Faults (P/F codes)",
+  "123": "Packed switches (display, beep, health, anti-mildew, soft wind)",
+  "125": "Air quality",
+  "126": "Up-down fixed position",
+  "127": "Left-right fixed position",
+  "128": "Model style",
+  "129": "Power level",
+  "130": "Eco fixed temperature °C",
+  "131": "Filter needs cleaning",
+  "132": "Hot wind / cool-feel wind",
+  "133": "Swing summary (1 left-right, 2 up-down)",
+  "134": "Run state and time",
+  "135": "Run count",
+};

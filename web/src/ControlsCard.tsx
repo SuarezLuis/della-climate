@@ -1,8 +1,9 @@
-import { CONTROLS, currentValue, FLAGS, flagOn } from "@della-climate/server/controls";
+import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagOn, faults, STATUS } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
-import { Alert, Card, Group, Select, SimpleGrid, Switch, Text } from "@mantine/core";
+import { Accordion, Alert, Card, Divider, Group, Select, SimpleGrid, Switch, Table, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { setControl } from "./api";
+import { Stat } from "./Stat";
 
 type Props = { dps: DataPoints | null };
 
@@ -13,25 +14,32 @@ export const ControlsCard = ({ dps }: Props) => {
     onSuccess: () => queryClient.invalidateQueries(),
   });
 
+  const selects = (more: boolean) =>
+    CONTROLS.filter((control) => (control.more ?? false) === more).map((control) => (
+      <Select
+        key={control.name}
+        label={control.label}
+        data={control.options.map(({ value, label }) => ({ value, label }))}
+        value={dps ? currentValue(control, dps) : null}
+        placeholder={dps ? "Unknown" : "Not connected"}
+        disabled={!dps || set.isPending}
+        allowDeselect={false}
+        onChange={(value) => value && set.mutate({ name: control.name, value })}
+      />
+    ));
+  const codes = dps ? faults(dps) : [];
+
   return (
     <Card withBorder padding="lg">
       <Text fw={600} mb="md">
         Mini-split
       </Text>
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        {CONTROLS.map((control) => (
-          <Select
-            key={control.name}
-            label={control.label}
-            data={control.options.map(({ value, label }) => ({ value, label }))}
-            value={dps ? currentValue(control, dps) : null}
-            placeholder={dps ? "Unknown" : "Not connected"}
-            disabled={!dps || set.isPending}
-            allowDeselect={false}
-            onChange={(value) => value && set.mutate({ name: control.name, value })}
-          />
-        ))}
-      </SimpleGrid>
+      {codes.length > 0 && (
+        <Alert color="red" mb="md" title="The unit reports a fault">
+          {codes.join(", ")}: look the code up in the unit's manual.
+        </Alert>
+      )}
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(false)}</SimpleGrid>
       <Group mt="lg">
         {FLAGS.map((flag) => (
           <Switch
@@ -43,6 +51,45 @@ export const ControlsCard = ({ dps }: Props) => {
           />
         ))}
       </Group>
+
+      <Divider my="md" />
+      <SimpleGrid cols={{ base: 2, sm: 4 }}>
+        {STATUS.map((item) => (
+          <Stat key={item.dp} label={item.label} value={typeof dps?.[item.dp] === "boolean" ? (dps[item.dp] ? item.on : item.off) : "Unknown"} />
+        ))}
+        <Stat label="Air quality" value={typeof dps?.["125"] === "string" ? String(dps["125"]) : "Unknown"} />
+      </SimpleGrid>
+
+      <Accordion mt="md" variant="contained">
+        <Accordion.Item value="more">
+          <Accordion.Control>More settings</Accordion.Control>
+          <Accordion.Panel>
+            <Text size="sm" c="dimmed" mb="sm">
+              Settings the unit accepts that Smart Life has no button for. Some may do nothing on this model.
+            </Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(true)}</SimpleGrid>
+          </Accordion.Panel>
+        </Accordion.Item>
+        <Accordion.Item value="raw">
+          <Accordion.Control>All data points</Accordion.Control>
+          <Accordion.Panel>
+            <Table striped>
+              <Table.Tbody>
+                {Object.entries(dps ?? {})
+                  .sort(([a], [b]) => Number(a) - Number(b))
+                  .map(([dp, value]) => (
+                    <Table.Tr key={dp}>
+                      <Table.Td>{dp}</Table.Td>
+                      <Table.Td>{DP_NAMES[dp] ?? "Unknown"}</Table.Td>
+                      <Table.Td ff="monospace">{JSON.stringify(value)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+              </Table.Tbody>
+            </Table>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
+
       {set.error && (
         <Alert color="red" mt="md">
           {set.error.message}
