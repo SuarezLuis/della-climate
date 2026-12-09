@@ -6,7 +6,7 @@ import { z } from "zod";
 import { planControl } from "./controls";
 import { withDevice } from "./della";
 import { history } from "./history";
-import { getStatus, requestReset, startLoop, tick } from "./loop";
+import { getStatus, requestReset, requestTakeOver, startLoop, tick } from "./loop";
 import { loadSettings, saveSettings, settingsSchema, toPublic, type PublicSettings } from "./settings";
 import type { Status } from "./loop";
 
@@ -34,7 +34,7 @@ app.put("/api/settings", async (request, reply) => {
 });
 
 app.post("/api/take-over", async () => {
-  requestReset();
+  requestTakeOver();
   await tick(app.log).catch((error: unknown) => app.log.error({ err: error }, "Climate check after take over failed"));
   return { ok: true };
 });

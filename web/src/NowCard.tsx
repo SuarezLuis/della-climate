@@ -2,7 +2,7 @@ import type { StatusResponse } from "@della-climate/server/index";
 import type { Settings } from "@della-climate/server/settings";
 import { steering, type Steering } from "@della-climate/server/control";
 import { switchUnit } from "@della-climate/server/units";
-import { ActionIcon, Alert, Badge, Button, Card, Divider, Group, SegmentedControl, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Button, Card, Divider, Group, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveSettings, takeOver } from "./api";
 import { formatTemp, timeAgo } from "./format";
@@ -110,9 +110,16 @@ export const NowCard = ({ data }: Props) => {
           </Text>
         )}
         {state === "manual" && (
-          <Button size="xs" loading={take.isPending} onClick={() => take.mutate()}>
-            Take over
-          </Button>
+          <Tooltip
+            label="Steer from the room sensor again: the unit goes straight to your target, and to Cool or Heat, whichever the room needs. If the room is already at the target and the fan-only option is on, it rests on Fan only until the room drifts."
+            multiline
+            w={260}
+            withArrow
+          >
+            <Button size="xs" loading={take.isPending} onClick={() => take.mutate()}>
+              Take over
+            </Button>
+          </Tooltip>
         )}
       </Group>
 

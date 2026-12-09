@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DataPoints, Device } from "./della";
-import { inUnit, requestReset, steer, unitReading, type Status } from "./loop";
+import { inUnit, requestReset, requestTakeOver, steer, unitReading, type Status } from "./loop";
 import { db } from "./db";
 import { DEFAULTS, type Settings } from "./settings";
 
@@ -75,6 +75,13 @@ describe("manual changes", () => {
     const back = fakeDevice({ "1": true, "2": 25 });
     expect((await steer(back.device, settings(), 80, Date.now())).manualAt).toBeNull();
     expect(back.writes).toEqual([["2", 23]]);
+  });
+
+  it("Take over also puts a heating unit in a warm room back in cool", async () => {
+    requestTakeOver();
+    const heating = fakeDevice({ "1": true, "2": 25, "4": "hot" });
+    await steer(heating.device, settings(), 80, Date.now());
+    expect(heating.writes).toEqual([["4", "cold"], ["2", 23]]);
   });
 });
 
