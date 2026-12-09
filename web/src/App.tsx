@@ -1,4 +1,4 @@
-import { Alert, Button, Container, Group, Loader, Modal, Stack, Title } from "@mantine/core";
+import { Alert, Button, Container, Grid, Group, Loader, Modal, Stack, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { fetchStatus } from "./api";
@@ -14,7 +14,7 @@ export const App = () => {
   const needsSetup = data !== undefined && (!data.settings.hasKey || !data.settings.sensor.url);
 
   return (
-    <Container size="md" py="xl">
+    <Container fluid maw={1600} py="lg">
       <Stack>
         <Group justify="space-between">
           <Title order={2}>Della Climate</Title>
@@ -29,9 +29,19 @@ export const App = () => {
           </Alert>
         )}
         {needsSetup && <Alert title="Finish setup">Open Settings to add the mini-split's local key and your room sensor's URL.</Alert>}
-        {data && <NowCard data={data} />}
-        {data && <ControlsCard dps={data.status.dps} />}
-        {data && <HistoryCard unit={data.settings.unit} />}
+        {data && (
+          <Grid gap="md">
+            <Grid.Col span={{ base: 12, lg: 5 }}>
+              <Stack>
+                <NowCard data={data} />
+                <HistoryCard unit={data.settings.unit} />
+              </Stack>
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 7 }}>
+              <ControlsCard dps={data.status.dps} />
+            </Grid.Col>
+          </Grid>
+        )}
       </Stack>
       <Modal opened={opened} onClose={close} title="Settings" size="lg">
         {data && <SettingsForm settings={data.settings} dps={data.status.dps} onSaved={close} />}

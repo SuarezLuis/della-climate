@@ -33,7 +33,7 @@ export const HistoryCard = ({ unit }: Props) => {
 
   let body = (
     <LineChart
-      h={280}
+      h={220}
       data={points}
       dataKey="time"
       series={SERIES}
