@@ -4,7 +4,8 @@ import { MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
 import { readSensor } from "./sensor";
-import { loadSettings, type Settings } from "./settings";
+import { dueEntries } from "./schedule";
+import { loadSettings, saveSettings, type Settings } from "./settings";
 import { convert, type Unit } from "./units";
 
 export type Status = {
@@ -73,8 +74,8 @@ const deviceNumber = (dps: DataPoints, dataPoint: string, scale: number) => {
 export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber(dps, settings.device.dps.current, 1);
 
 // Steering state kept across restarts: parked (the mode left for fan only), sent (the last setpoint written,
-// in the unit's degrees) and manual (when someone else changed the setpoint)
-type StateKey = "parked" | "sent" | "manual";
+// in the unit's degrees), manual (when someone else changed the setpoint) and scheduled (the last schedule check)
+type StateKey = "parked" | "sent" | "manual" | "scheduled";
 
 const loadState = (key: StateKey) => {
   const value = db.prepare("SELECT value FROM state WHERE key = ?").get(key)?.value;
@@ -96,6 +97,20 @@ const saveParked = (mode: Parked | null) => saveState("parked", mode);
 const loadManual = () => {
   const value = loadState("manual");
   return value === null ? null : Number(value);
+};
+
+// After downtime, only entries from the last few minutes still apply: a stale 6:30 wake-up shouldn't fire at noon
+const SCHEDULE_CATCH_UP_MS = 10 * 60_000;
+
+// The latest due target and power change; a new target is saved like any change made in the app, so the app takes over
+const runSchedule = (settings: Settings, now: number) => {
+  const last = Number(loadState("scheduled") ?? now);
+  saveState("scheduled", now);
+  const due = dueEntries(settings.schedule, settings.timezone, Math.max(last, now - SCHEDULE_CATCH_UP_MS), now);
+  if (due.length === 0) return { settings, power: null, ran: false };
+  const target = due.findLast((entry) => entry.target !== null)?.target ?? settings.target;
+  requestReset();
+  return { settings: target === settings.target ? settings : saveSettings({ ...settings, target }), power: due.findLast((entry) => entry.power !== null)?.power ?? null, ran: true };
 };
 
 const readRoom = async (settings: Settings) => {
@@ -200,8 +215,9 @@ export const tick = async (log: FastifyBaseLogger) => {
   if (running) return;
   running = true;
   try {
-    const settings = loadSettings();
     const now = Date.now();
+    const { settings, power, ran } = runSchedule(loadSettings(), now);
+    if (ran) log.info({ power, target: settings.target }, "Schedule ran");
     const errors: string[] = [];
     const room = await readRoom(settings).catch((error: unknown) => {
       errors.push(`Room sensor: ${message(error)}`);
@@ -210,7 +226,11 @@ export const tick = async (log: FastifyBaseLogger) => {
     const { ip, id, key } = settings.device;
     const steered =
       ip && id && key
-        ? await withDevice(settings.device, (device) => steer(device, settings, room, now)).catch((error: unknown) => {
+        ? // ponytail: a scheduled power change is lost if the unit can't be reached that minute; retry if that bites
+          await withDevice(settings.device, async (device) => {
+            if (power) await device.write({ [settings.device.dps.power]: power === "on" });
+            return steer(device, settings, room, now);
+          }).catch((error: unknown) => {
             errors.push(`Mini-split: ${message(error)}`);
             return null;
           })

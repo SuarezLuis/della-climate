@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { db } from "./db";
+import { scheduleEntrySchema, validTimezone } from "./schedule";
 import { convert } from "./units";
 
 const unit = z.enum(["F", "C"]);
 const dataPoint = z.string().regex(/^\d{1,3}$/, "Data point numbers are 1 to 3 digits");
+
+const inRange = (target: number, from: "F" | "C") => {
+  const celsius = convert(target, from, "C");
+  return celsius >= 10 && celsius <= 35;
+};
 
 export const settingsSchema = z
   .object({
@@ -14,6 +20,8 @@ export const settingsSchema = z
     maxOffset: z.number().int().min(1).max(10),
     minIntervalMinutes: z.number().int().min(5).max(120),
     fanFallback: z.boolean().default(false),
+    schedule: z.array(scheduleEntrySchema).default([]),
+    timezone: z.string().refine(validTimezone, "Unknown timezone").default("UTC"),
     sensor: z.object({
       url: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
       unit,
@@ -28,13 +36,11 @@ export const settingsSchema = z
       dps: z.object({ power: dataPoint, setpoint: dataPoint, current: dataPoint }),
     }),
   })
-  .refine(
-    (settings) => {
-      const celsius = convert(settings.target, settings.unit, "C");
-      return celsius >= 10 && celsius <= 35;
-    },
-    { message: "Target must be between 50°F and 95°F (10°C and 35°C)", path: ["target"] },
-  );
+  .refine((settings) => inRange(settings.target, settings.unit), { message: "Target must be between 50°F and 95°F (10°C and 35°C)", path: ["target"] })
+  .refine((settings) => settings.schedule.every((entry) => entry.target === null || inRange(entry.target, settings.unit)), {
+    message: "Schedule targets must be between 50°F and 95°F (10°C and 35°C)",
+    path: ["schedule"],
+  });
 
 export type Settings = z.infer<typeof settingsSchema>;
 export type PublicSettings = Settings & { hasKey: boolean };
@@ -47,6 +53,8 @@ export const DEFAULTS: Settings = {
   maxOffset: 4,
   minIntervalMinutes: 10,
   fanFallback: false,
+  schedule: [],
+  timezone: "UTC",
   sensor: { url: "", unit: "C" },
   device: {
     ip: "",
