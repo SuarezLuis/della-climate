@@ -42,8 +42,8 @@ export const ControlsCard = ({ dps }: Props) => {
           {codes.join(", ")}: look the code up in the unit's manual.
         </Alert>
       )}
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>{selects(false)}</SimpleGrid>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} mt="lg">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }}>{selects(false)}</SimpleGrid>
+      <SimpleGrid cols={{ base: 1, xs: 2 }} mt="lg">
         {CONTROLS.filter((control) => AIRFLOW.includes(control.name)).map((control) => (
           <AirflowPicker
             key={control.name}

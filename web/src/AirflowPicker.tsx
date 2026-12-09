@@ -36,7 +36,7 @@ export const AirflowPicker = ({ control, value, side, disabled, onPick }: Props)
       <Text size="sm" fw={500}>
         {control.label}
       </Text>
-      <svg viewBox="0 0 200 130" width="100%" style={{ maxWidth: 260, opacity: disabled ? 0.5 : 1 }} role="group" aria-label={control.label}>
+      <svg viewBox="0 0 200 130" width="100%" style={{ maxWidth: 220, opacity: disabled ? 0.5 : 1 }} role="group" aria-label={control.label}>
         {side ? (
           <>
             <rect x="0" y="0" width="6" height="130" fill="var(--mantine-color-gray-3)" />
