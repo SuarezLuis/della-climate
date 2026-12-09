@@ -3,7 +3,7 @@ import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Card, Divider, Group, Select, SimpleGrid, Switch, Table, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AirflowPicker } from "./AirflowPicker";
-import { Hint } from "./Hint";
+import { Hint, Info } from "./Hint";
 import { setControl } from "./api";
 import { Stat } from "./Stat";
 
@@ -58,13 +58,15 @@ export const ControlsCard = ({ dps }: Props) => {
       </SimpleGrid>
       <Group mt="lg">
         {FLAGS.map((flag) => (
-          <Switch
-            key={flag.name}
-            label={<Hint label={flag.label} hint={flag.hint} />}
-            checked={dps ? flagOn(dps, flag.bit) === true : false}
-            disabled={!dps || set.isPending || flagOn(dps, flag.bit) === null}
-            onChange={(event) => set.mutate({ name: flag.name, value: event.currentTarget.checked ? "on" : "off" })}
-          />
+          <Group key={flag.name} gap={4} wrap="nowrap">
+            <Switch
+              label={flag.label}
+              checked={dps ? flagOn(dps, flag.bit) === true : false}
+              disabled={!dps || set.isPending || flagOn(dps, flag.bit) === null}
+              onChange={(event) => set.mutate({ name: flag.name, value: event.currentTarget.checked ? "on" : "off" })}
+            />
+            <Info hint={flag.hint} />
+          </Group>
         ))}
       </Group>
 
