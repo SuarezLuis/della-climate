@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from "fastify";
 import { FAN_ONLY, nextMode, nextSetpoint, pickMode, type Parked } from "./control";
-import { MODE_DP } from "./controls";
+import { keepFlags, MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
 import { readSensor } from "./sensor";
@@ -19,6 +19,7 @@ export type Status = {
   lastChangeAt: number | null;
   parked: Parked | null;
   manualAt: number | null;
+  flags: Record<string, boolean>;
   dps: DataPoints | null;
   errors: string[];
 };
@@ -39,6 +40,7 @@ let status: Status = {
   lastChangeAt: null,
   parked: null,
   manualAt: null,
+  flags: {},
   dps: null,
   errors: [],
 };
@@ -81,8 +83,9 @@ const deviceNumber = (dps: DataPoints, dataPoint: string, scale: number) => {
 export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber(dps, settings.device.dps.current, 1);
 
 // Steering state kept across restarts: parked (the mode left for fan only), sent (the last setpoint written,
-// in the unit's degrees), manual (when someone else changed the setpoint) and scheduled (the last schedule check)
-type StateKey = "parked" | "sent" | "manual" | "scheduled";
+// in the unit's degrees), manual (when someone else changed the setpoint), scheduled (the last schedule check),
+// flags (the feature switches to keep across mode changes) and mode (the mode last seen, to notice a change)
+type StateKey = "parked" | "sent" | "manual" | "scheduled" | "flags" | "mode";
 
 const loadState = (key: StateKey) => {
   const value = db.prepare("SELECT value FROM state WHERE key = ?").get(key)?.value;
@@ -104,6 +107,26 @@ const saveParked = (mode: Parked | null) => saveState("parked", mode);
 const loadManual = () => {
   const value = loadState("manual");
   return value === null ? null : Number(value);
+};
+
+const loadFlags = (): Record<string, boolean> => JSON.parse(loadState("flags") ?? "{}");
+
+// A switch set in the app, kept for when the unit is in a mode that takes it
+export const rememberFlag = (name: string, on: boolean) => {
+  const flags = { ...loadFlags(), [name]: on };
+  saveState("flags", JSON.stringify(flags));
+  status = { ...status, flags };
+};
+
+// The unit drops some switches on a mode change, whoever made it; put the remembered ones back
+export const restoreFlags = async (device: Device) => {
+  const dps = await device.read();
+  const mode = String(dps[MODE_DP]);
+  const last = loadState("mode");
+  saveState("mode", mode);
+  const { wanted, write } = keepFlags(dps, loadFlags(), last !== null && last !== mode);
+  saveState("flags", JSON.stringify(wanted));
+  if (write) await device.write(write);
 };
 
 // After downtime, only entries from the last few minutes still apply: a stale 6:30 wake-up shouldn't fire at noon
@@ -231,6 +254,7 @@ const toStatus = (now: number, settings: Settings, room: number | null, steered:
     lastChangeAt: steered?.changed ? now : status.lastChangeAt,
     parked: steered ? steered.parked : status.parked,
     manualAt: steered ? steered.manualAt : status.manualAt,
+    flags: loadFlags(),
     dps: steered?.dps ?? null,
     errors,
   };
@@ -254,6 +278,7 @@ export const tick = async (log: FastifyBaseLogger) => {
         ? // ponytail: a scheduled power change is lost if the unit can't be reached that minute; retry if that bites
           await withDevice(settings.device, async (device) => {
             if (power) await device.write({ [settings.device.dps.power]: power === "on" });
+            await restoreFlags(device);
             return steer(device, settings, room, now);
           }).catch((error: unknown) => {
             errors.push(`Mini-split: ${message(error)}`);

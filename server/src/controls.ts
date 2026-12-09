@@ -209,11 +209,25 @@ export const flagOn = (dps: Record<string, unknown>, bit: number) => {
 // Whether the unit takes this flag in its current mode
 export const flagAllowed = (dps: Record<string, unknown>, flag: Flag) => !flag.modes || flag.modes.includes(String(dps[MODE_DP]));
 
-const modeLabel = (mode: string) => CONTROLS.find((control) => control.name === "mode")?.options.find((option) => option.value === mode)?.label ?? mode;
+export const modeLabel = (mode: string) => CONTROLS.find((control) => control.name === "mode")?.options.find((option) => option.value === mode)?.label ?? mode;
+
+const hex = (bits: number) => bits.toString(16).padStart(4, "0");
+
+// The unit clears some flags whenever its mode changes. After a change, put back the remembered ones the new mode takes;
+// otherwise learn what's set now, so a switch flipped in Smart Life is remembered too
+export const keepFlags = (dps: Record<string, unknown>, wanted: Record<string, boolean>, modeChanged: boolean) => {
+  const bits = flagBits(dps);
+  if (bits === null) return { wanted, write: null };
+  const allowed = FLAGS.filter((flag) => flagAllowed(dps, flag));
+  if (!modeChanged) return { wanted: { ...wanted, ...Object.fromEntries(allowed.map((flag) => [flag.name, (bits & flag.bit) !== 0])) }, write: null };
+  const next = allowed.reduce((acc, flag) => (wanted[flag.name] === undefined ? acc : wanted[flag.name] ? acc | flag.bit : acc & ~flag.bit), bits);
+  return { wanted, write: next === bits ? null : { [FLAG_DP]: hex(next) } };
+};
 
 const findOption = (name: string, value: string) => CONTROLS.find((control) => control.name === name)?.options.find((option) => option.value === value);
 
-// What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value
+// What to write for a control, worked out from the unit's live data points; undefined for an unknown control or value.
+// A flag the current mode doesn't take writes nothing (the unit ignores it); the app remembers it for later instead
 export const planControl = (name: string, value: string) => {
   const option = findOption(name, value);
   if (option) return () => option.dps;
@@ -222,9 +236,8 @@ export const planControl = (name: string, value: string) => {
   return (dps: Record<string, unknown>): Record<string, DataPointValue> => {
     const bits = flagBits(dps);
     if (bits === null) throw new Error(`data point ${FLAG_DP} is not a 4-digit hex value`);
-    if (value === "on" && !flagAllowed(dps, flag)) throw new Error(`${flag.label} only works in ${flag.modes?.map(modeLabel).join(" or ")} mode`);
-    const next = value === "on" ? bits | flag.bit : bits & ~flag.bit;
-    return { [FLAG_DP]: next.toString(16).padStart(4, "0") };
+    if (!flagAllowed(dps, flag)) return {};
+    return { [FLAG_DP]: hex(value === "on" ? bits | flag.bit : bits & ~flag.bit) };
   };
 };
 

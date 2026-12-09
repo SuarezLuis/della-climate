@@ -50,7 +50,7 @@ export const App = () => {
               </Stack>
             </Grid.Col>
             <Grid.Col span={{ base: 12, lg: 7 }}>
-              <ControlsCard dps={data.status.dps} />
+              <ControlsCard dps={data.status.dps} flags={data.status.flags} />
             </Grid.Col>
           </Grid>
         )}

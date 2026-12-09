@@ -1,4 +1,4 @@
-import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagAllowed, flagOn, faults, type Control } from "@della-climate/server/controls";
+import { CONTROLS, currentValue, DP_NAMES, FLAGS, flagAllowed, flagOn, faults, MODE_DP, modeLabel, type Control, type Flag } from "@della-climate/server/controls";
 import type { DataPoints } from "@della-climate/server/della";
 import { Accordion, Alert, Button, Card, Chip, Group, SegmentedControl, Select, SimpleGrid, Slider, Stack, Table, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,14 @@ import { AirflowPicker } from "./AirflowPicker";
 import { Hint } from "./Hint";
 import { setControl } from "./api";
 
-type Props = { dps: DataPoints | null };
+type Props = { dps: DataPoints | null; flags: Record<string, boolean> };
+
+// A switch the current mode doesn't take still shows what the app remembers for when the mode changes
+const flagHint = (flag: Flag, dps: DataPoints | null, remembered: boolean) => {
+  if (!dps || flagAllowed(dps, flag)) return flag.hint;
+  const modes = flag.modes?.map(modeLabel).join(" or ");
+  return `${flag.hint} Not available in ${modeLabel(String(dps[MODE_DP]))}. ${remembered ? `Turns on when you switch to ${modes}.` : `Tap to have it turn on when you switch to ${modes}.`}`;
+};
 
 const control = (name: string) => {
   const found = CONTROLS.find((candidate) => candidate.name === name);
@@ -71,7 +78,7 @@ const FanSpeed = ({ value, disabled, onPick }: { value: string | null; disabled:
   );
 };
 
-export const ControlsCard = ({ dps }: Props) => {
+export const ControlsCard = ({ dps, flags }: Props) => {
   const queryClient = useQueryClient();
   const set = useMutation({
     mutationFn: ({ name, value }: { name: string; value: string }) => setControl(name, value),
@@ -153,18 +160,23 @@ export const ControlsCard = ({ dps }: Props) => {
             Features
           </Text>
           <Group gap="xs">
-            {FLAGS.map((flag) => (
-              <Tooltip key={flag.name} label={flag.hint} multiline w={240} withArrow events={{ hover: true, focus: true, touch: false }}>
-                <Chip
-                  size="sm"
-                  checked={dps ? flagOn(dps, flag.bit) === true : false}
-                  disabled={disabled || (dps !== null && (flagOn(dps, flag.bit) === null || (!flagOn(dps, flag.bit) && !flagAllowed(dps, flag))))}
-                  onChange={(checked) => pick(flag.name)(checked ? "on" : "off")}
-                >
-                  {flag.label}
-                </Chip>
-              </Tooltip>
-            ))}
+            {FLAGS.map((flag) => {
+              const allowed = !dps || flagAllowed(dps, flag);
+              const on = dps && allowed ? flagOn(dps, flag.bit) === true : flags[flag.name] === true;
+              return (
+                <Tooltip key={flag.name} label={flagHint(flag, dps, on)} multiline w={240} withArrow events={{ hover: true, focus: true, touch: false }}>
+                  <Chip
+                    size="sm"
+                    variant={allowed ? "filled" : "light"}
+                    checked={on}
+                    disabled={disabled || (dps !== null && flagOn(dps, flag.bit) === null)}
+                    onChange={(checked) => pick(flag.name)(checked ? "on" : "off")}
+                  >
+                    {flag.label}
+                  </Chip>
+                </Tooltip>
+              );
+            })}
           </Group>
         </Stack>
 
