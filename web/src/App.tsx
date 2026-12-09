@@ -2,6 +2,7 @@ import { Alert, Button, Container, Group, Loader, Modal, Stack, Title } from "@m
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { fetchStatus } from "./api";
+import { ControlsCard } from "./ControlsCard";
 import { HistoryCard } from "./HistoryCard";
 import { NowCard } from "./NowCard";
 import { SettingsForm } from "./SettingsForm";
@@ -29,6 +30,7 @@ export const App = () => {
         )}
         {needsSetup && <Alert title="Finish setup">Open Settings to add the mini-split's local key and your room sensor's URL.</Alert>}
         {data && <NowCard data={data} />}
+        {data && <ControlsCard dps={data.status.dps} />}
         {data && <HistoryCard unit={data.settings.unit} />}
       </Stack>
       <Modal opened={opened} onClose={close} title="Settings" size="lg">

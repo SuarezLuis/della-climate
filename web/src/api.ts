@@ -22,3 +22,10 @@ export const saveSettings = (settings: Settings) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify(settings),
   });
+
+export const setControl = (name: string, value: string) =>
+  request<{ ok: true }>("/api/controls", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, value }),
+  });

@@ -4,11 +4,11 @@ import { requestReset, steer } from "./loop";
 import { DEFAULTS, type Settings } from "./settings";
 
 const fakeDevice = (dps: DataPoints) => {
-  const writes: Array<[string, number]> = [];
+  const writes: Array<[string, unknown]> = [];
   const device: Device = {
     read: async () => dps,
-    write: async (dataPoint, value) => {
-      writes.push([dataPoint, value]);
+    write: async (values) => {
+      for (const [dataPoint, value] of Object.entries(values)) writes.push([dataPoint, value]);
     },
   };
   return { device, writes };
