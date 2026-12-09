@@ -2,9 +2,9 @@ import type { StatusResponse } from "@della-climate/server/index";
 import type { Settings } from "@della-climate/server/settings";
 import { steering, type Steering } from "@della-climate/server/control";
 import { switchUnit } from "@della-climate/server/units";
-import { ActionIcon, Alert, Badge, Card, Divider, Group, SegmentedControl, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Button, Card, Divider, Group, SegmentedControl, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { saveSettings } from "./api";
+import { saveSettings, takeOver } from "./api";
 import { formatTemp, timeAgo } from "./format";
 import { Stat } from "./Stat";
 
@@ -14,11 +14,12 @@ const STEERING: Record<Steering, { label: string; color: string }> = {
   watching: { label: "Watching only", color: "gray" },
   unreachable: { label: "Can't reach the mini-split", color: "gray" },
   off: { label: "Mini-split is off", color: "gray" },
-  "no-sensor": { label: "No room reading", color: "yellow" },
-  fan: { label: "Fan only", color: "cyan" },
-  cooler: { label: "Pushing cooler", color: "blue" },
-  warmer: { label: "Pushing warmer", color: "orange" },
-  holding: { label: "At your target", color: "green" },
+  "no-sensor": { label: "App in control: no room reading", color: "yellow" },
+  fan: { label: "App in control: fan only", color: "cyan" },
+  manual: { label: "You're in control", color: "yellow" },
+  cooler: { label: "App in control: pushing cooler", color: "blue" },
+  warmer: { label: "App in control: pushing warmer", color: "orange" },
+  holding: { label: "App in control: at your target", color: "green" },
 };
 
 const steeringDetail = (state: Steering, offset: number | null, deviceUnit: string) => {
@@ -26,6 +27,7 @@ const steeringDetail = (state: Steering, offset: number | null, deviceUnit: stri
   if (state === "cooler") return `Its setpoint is ${degrees} below your target.`;
   if (state === "warmer") return `Its setpoint is ${degrees} above your target.`;
   if (state === "holding") return "Sending your target as is.";
+  if (state === "manual") return "The setpoint was changed outside the app, so steering stepped back.";
   if (state === "fan") return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
   if (state === "no-sensor") return "Sending your plain target until the sensor answers.";
   if (state === "watching") return "The mini-split runs on its own settings.";
@@ -35,13 +37,14 @@ const steeringDetail = (state: Steering, offset: number | null, deviceUnit: stri
 export const NowCard = ({ data }: Props) => {
   const queryClient = useQueryClient();
   const save = useMutation({ mutationFn: saveSettings, onSuccess: () => queryClient.invalidateQueries() });
+  const take = useMutation({ mutationFn: takeOver, onSuccess: () => queryClient.invalidateQueries() });
 
   const { settings, status } = data;
   const { unit } = settings;
   const step = unit === "F" ? 1 : 0.5;
   const update = (changes: Partial<Settings>) => save.mutate({ ...settings, ...changes });
   const power = status.power === null ? "Unknown" : status.power ? "On" : "Off";
-  const state = steering({ enabled: settings.enabled, power: status.power, room: status.room, offset: status.offset, parked: status.parked });
+  const state = steering({ enabled: settings.enabled, power: status.power, room: status.room, offset: status.offset, parked: status.parked, manual: status.manualAt !== null });
   const detail = steeringDetail(state, status.offset, settings.device.unit);
 
   return (
@@ -105,6 +108,11 @@ export const NowCard = ({ data }: Props) => {
           <Text size="sm" c="dimmed">
             {detail}
           </Text>
+        )}
+        {state === "manual" && (
+          <Button size="xs" loading={take.isPending} onClick={() => take.mutate()}>
+            Take over
+          </Button>
         )}
       </Group>
 

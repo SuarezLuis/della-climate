@@ -49,13 +49,14 @@ export const nextMode = (input: ModeInput): string | null => {
   return null;
 };
 
-export type Steering = "watching" | "unreachable" | "off" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";
+export type Steering = "watching" | "unreachable" | "off" | "manual" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";
 
 // What the app is sending right now; offset is the unit's setpoint minus your target, in the unit's degrees
-export const steering = (state: { enabled: boolean; power: boolean | null; room: number | null; offset: number | null; parked: Parked | null }): Steering => {
+export const steering = (state: { enabled: boolean; power: boolean | null; room: number | null; offset: number | null; parked: Parked | null; manual: boolean }): Steering => {
   if (!state.enabled) return "watching";
   if (state.power === null || state.offset === null) return "unreachable";
   if (!state.power) return "off";
+  if (state.manual) return "manual";
   if (state.room === null) return "no-sensor";
   if (state.parked) return "fan";
   return state.offset < 0 ? "cooler" : state.offset > 0 ? "warmer" : "holding";

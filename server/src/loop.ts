@@ -17,11 +17,12 @@ export type Status = {
   offset: number | null;
   lastChangeAt: number | null;
   parked: Parked | null;
+  manualAt: number | null;
   dps: DataPoints | null;
   errors: string[];
 };
 
-type Steered = { dps: DataPoints; setpoint: number; changed: boolean; parked: Parked | null };
+type Steered = { dps: DataPoints; setpoint: number; changed: boolean; parked: Parked | null; manualAt: number | null };
 
 const INTERVAL_MS = 60_000;
 const RETENTION_MS = 30 * 24 * 3600_000;
@@ -36,6 +37,7 @@ let status: Status = {
   offset: null,
   lastChangeAt: null,
   parked: null,
+  manualAt: null,
   dps: null,
   errors: [],
 };
@@ -51,9 +53,12 @@ export const inUnit = (current: Status, unit: Unit): Status => {
 
 export const getStatus = (unit: Unit) => inUnit(status, unit);
 
-// The next check sets the unit straight to the target, dropping any offset built up so far
+// Any change made in the app puts the app back in charge: the next check sets the unit straight to the target,
+// dropping any offset built up so far and any manual change it had stepped back for
 export const requestReset = () => {
   resetPending = true;
+  saveState("manual", null);
+  saveState("sent", null);
 };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -67,16 +72,30 @@ const deviceNumber = (dps: DataPoints, dataPoint: string, scale: number) => {
 // ponytail: current reading assumed whole degrees; add a separate scale if a unit sends it in tenths
 export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber(dps, settings.device.dps.current, 1);
 
-// The mode steering switched away from when it parked the unit on fan only, kept across restarts
+// Steering state kept across restarts: parked (the mode left for fan only), sent (the last setpoint written,
+// in the unit's degrees) and manual (when someone else changed the setpoint)
+type StateKey = "parked" | "sent" | "manual";
+
+const loadState = (key: StateKey) => {
+  const value = db.prepare("SELECT value FROM state WHERE key = ?").get(key)?.value;
+  return typeof value === "string" ? value : null;
+};
+
+const saveState = (key: StateKey, value: string | number | null) => {
+  if (value === null) db.prepare("DELETE FROM state WHERE key = ?").run(key);
+  else db.prepare("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)").run(key, String(value));
+};
+
 const loadParked = (): Parked | null => {
-  const row = db.prepare("SELECT value FROM state WHERE key = 'parked'").get();
-  const value = row?.value;
+  const value = loadState("parked");
   return value === "cold" || value === "hot" ? value : null;
 };
 
-const saveParked = (mode: Parked | null) => {
-  if (mode) db.prepare("INSERT OR REPLACE INTO state (key, value) VALUES ('parked', ?)").run(mode);
-  else db.prepare("DELETE FROM state WHERE key = 'parked'").run();
+const saveParked = (mode: Parked | null) => saveState("parked", mode);
+
+const loadManual = () => {
+  const value = loadState("manual");
+  return value === null ? null : Number(value);
 };
 
 const readRoom = async (settings: Settings) => {
@@ -92,8 +111,19 @@ export const steer = async (device: Device, settings: Settings, room: number | n
     throw new Error(`data point ${dataPoints.setpoint} is not a number, so it is not the setpoint; check the data points in Settings`);
   }
   let parked = loadParked();
-  const unchanged = () => ({ dps, setpoint: current, changed: false, parked });
+  let manualAt = loadManual();
+  const unchanged = () => ({ dps, setpoint: current, changed: false, parked, manualAt });
   if (dps[dataPoints.power] !== true) return unchanged();
+
+  // A setpoint the app didn't send means someone changed it on the remote or in another app: step back until Take over
+  const sent = loadState("sent");
+  if (settings.enabled && manualAt === null && sent !== null && Number(sent) !== current) {
+    manualAt = now;
+    saveState("manual", now);
+    parked = null;
+    saveParked(null);
+  }
+  if (manualAt !== null) return unchanged();
 
   const mode = dps[MODE_DP];
   // Changing the mode by hand while parked wins: forget the mode to go back to
@@ -104,7 +134,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   const switchMode = async (to: string, park: Parked | null): Promise<Steered> => {
     await device.write({ [MODE_DP]: to });
     saveParked(park);
-    return { dps: { ...dps, [MODE_DP]: to }, setpoint: current, changed: true, parked: park };
+    return { dps: { ...dps, [MODE_DP]: to }, setpoint: current, changed: true, parked: park, manualAt };
   };
   const base = Math.round(convert(settings.target, settings.unit, unit));
   const timing = { sinceChangeMs: now - (status.lastChangeAt ?? 0), minIntervalMs: settings.minIntervalMinutes * 60_000 };
@@ -121,8 +151,10 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   resetPending = false;
   if (next !== current) {
     await device.write({ [dataPoints.setpoint]: next * scale });
-    return { dps: { ...dps, [dataPoints.setpoint]: next * scale }, setpoint: next, changed: true, parked };
+    saveState("sent", next);
+    return { dps: { ...dps, [dataPoints.setpoint]: next * scale }, setpoint: next, changed: true, parked, manualAt };
   }
+  saveState("sent", current);
 
   const atLimit = mode === "cold" ? current >= base + settings.maxOffset : current <= base - settings.maxOffset;
   const to = nextMode({ ...modeInput, parked: null, atLimit });
@@ -158,6 +190,7 @@ const toStatus = (now: number, settings: Settings, room: number | null, steered:
     offset: steered ? steered.setpoint - Math.round(convert(settings.target, settings.unit, unit)) : null,
     lastChangeAt: steered?.changed ? now : status.lastChangeAt,
     parked: steered ? steered.parked : status.parked,
+    manualAt: steered ? steered.manualAt : status.manualAt,
     dps: steered?.dps ?? null,
     errors,
   };
