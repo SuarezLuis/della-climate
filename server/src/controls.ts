@@ -14,13 +14,13 @@ const single = (dp: string, choices: Array<[string, string]>): Option[] =>
   choices.map(([value, label]) => ({ value, label, dps: { [dp]: value } }));
 
 // Picking a flow clears the fixed position and the reverse, so each direction is one list
-const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number, string]>, fixes: string[]): Option[] => [
+const direction = (flowDp: string, fixDp: string, flows: Array<[string, number, number, string]>, fixes: string[], unitDecides: string): Option[] => [
   ...flows.map(([label, from, to, hint], i) => ({ value: `flow-${i + 1}`, label, hint, dps: { [flowDp]: String(i + 1), [fixDp]: "0" }, covers: [from, to] as [number, number] })),
   ...fixes.map((label, i) => ({ value: `fix-${i + 1}`, label, dps: { [flowDp]: "0", [fixDp]: String(i + 1) }, covers: [i + 1, i + 1] as [number, number] })),
   {
     value: "auto",
     label: "Unit decides",
-    hint: "No sweep and no fixed position: the unit picks the angle itself. Changing the mode can reset the vanes to this.",
+    hint: unitDecides,
     dps: { [flowDp]: "0", [fixDp]: "0" },
   },
 ];
@@ -74,6 +74,7 @@ export const CONTROLS: Control[] = [
         ["Sweep lower", 3, 5, "The vanes sweep only the lower half, sending the air toward the floor. Smart Life calls this Down Flow."],
       ],
       ["Fixed top", "Fixed upper", "Fixed middle", "Fixed lower", "Fixed bottom"],
+      "No sweep and no fixed position, so the unit moves the vanes itself. It can change the angle when the mode changes or another command arrives. To keep a set angle, tap a line instead.",
     ),
   },
   {
@@ -90,6 +91,7 @@ export const CONTROLS: Control[] = [
         ["Sweep right", 3, 5, "The vanes sweep only the right side."],
       ],
       ["Fixed left", "Fixed left of center", "Fixed center", "Fixed right of center", "Fixed right"],
+      "No sweep and no fixed position, so the vanes stay where they were last set, whatever the mode. Changing the mode can reset the vanes to this.",
     ),
   },
   {
