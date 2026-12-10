@@ -48,7 +48,7 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
       ...current,
       sensor: { ...current.sensor, ...changes },
     }));
-  const setNumber = (name: "deadband" | "maxOffset" | "minIntervalMinutes", value: number | string) => {
+  const setNumber = (name: "deadband" | "maxOffset" | "minIntervalMinutes" | "changeoverMargin", value: number | string) => {
     if (typeof value === "number") setForm((current) => ({ ...current, [name]: value }));
   };
   const changeUnit = (unit: Unit | undefined) => {
@@ -153,6 +153,27 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
             value={form.minIntervalMinutes}
             onChange={(value) => setNumber("minIntervalMinutes", value)}
           />
+          <Switch
+            label="Switch between cool and heat"
+            description="When the room ends up past your target on the wrong side, like a cold morning in Cool or a hot noon in Heat, switch modes. Each mode runs at least 30 minutes first. Dry and fan only are left alone."
+            checked={form.changeover}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              setForm((current) => ({ ...current, changeover: checked }));
+            }}
+          />
+          {form.changeover && (
+            <NumberInput
+              label={`Switch once the room is this far past the target (°${form.unit})`}
+              description="Keep it wider than the deadband, so nudging the setpoint handles small swings."
+              min={0.5}
+              max={10}
+              step={0.5}
+              decimalScale={1}
+              value={form.changeoverMargin}
+              onChange={(value) => setNumber("changeoverMargin", value)}
+            />
+          )}
           <Switch
             label="Switch to fan only when nudging isn't enough"
             description="Once the setpoint is at its limit and the room is still past your target, pause the compressor on fan only, then go back to cool or heat when the room drifts back. Fan only can let the room get more humid."

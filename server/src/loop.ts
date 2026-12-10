@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { FAN_ONLY, nextMode, nextSetpoint, pickMode, setpointBounds, type Parked } from "./control";
+import { changeoverMode, FAN_ONLY, nextMode, nextSetpoint, pickMode, setpointBounds, type Parked } from "./control";
 import { keepFlags, MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
@@ -84,8 +84,11 @@ export const unitReading = (dps: DataPoints, settings: Settings) => deviceNumber
 
 // Steering state kept across restarts: parked (the mode left for fan only), sent (the last setpoint written,
 // in the unit's degrees), manual (when someone else changed the setpoint), scheduled (the last schedule check),
-// flags (the feature switches to keep across mode changes) and mode (the mode last seen, to notice a change)
-type StateKey = "parked" | "sent" | "manual" | "scheduled" | "flags" | "mode";
+// flags (the feature switches to keep across mode changes), mode (the mode last seen, to notice a change) and modeAt (when it last changed)
+type StateKey = "parked" | "sent" | "manual" | "scheduled" | "flags" | "mode" | "modeAt";
+
+// How long a mode runs before steering may switch between cool and heat
+const MIN_MODE_MS = 30 * 60_000;
 
 const loadState = (key: StateKey) => {
   const value = db.prepare("SELECT value FROM state WHERE key = ?").get(key)?.value;
@@ -124,6 +127,7 @@ export const restoreFlags = async (device: Device) => {
   const mode = String(dps[MODE_DP]);
   const last = loadState("mode");
   saveState("mode", mode);
+  if (last !== mode) saveState("modeAt", Date.now());
   const { wanted, write } = keepFlags(dps, loadFlags(), last !== null && last !== mode);
   saveState("flags", JSON.stringify(wanted));
   if (write) await device.write(write);
@@ -198,6 +202,20 @@ export const steer = async (device: Device, settings: Settings, room: number | n
     return { dps: { ...dps, [MODE_DP]: to }, setpoint: current, changed: true, parked: park, manualAt };
   };
   const { base, lowest, highest } = setpointBounds(Math.round(convert(settings.target, settings.unit, unit)), settings.maxOffset, unit);
+
+  // The weather turned: switch between cool and heat, starting over from the target
+  const changeTo =
+    settings.enabled && settings.changeover
+      ? changeoverMode({ room, target: settings.target, margin: settings.changeoverMargin, mode, parked, sinceModeMs: now - Number(loadState("modeAt") ?? 0), minModeMs: MIN_MODE_MS })
+      : null;
+  if (changeTo) {
+    await device.write({ [MODE_DP]: changeTo });
+    await device.write({ [dataPoints.setpoint]: base * scale });
+    saveState("sent", base);
+    saveParked(null);
+    resetPending = false;
+    return { dps: { ...dps, [MODE_DP]: changeTo, [dataPoints.setpoint]: base * scale }, setpoint: base, changed: true, parked: null, manualAt };
+  }
   const timing = { sinceChangeMs: now - (status.lastChangeAt ?? 0), minIntervalMs: settings.minIntervalMinutes * 60_000 };
   const modeInput = { fallback: settings.enabled && settings.fanFallback, room, target: settings.target, deadband: settings.deadband, mode, ...timing };
 

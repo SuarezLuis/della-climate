@@ -81,13 +81,16 @@ describe("manual changes", () => {
     requestTakeOver();
     const heating = fakeDevice({ "1": true, "2": 25, "4": "hot" });
     await steer(heating.device, settings(), 80, Date.now());
-    expect(heating.writes).toEqual([["4", "cold"], ["2", 23]]);
+    expect(heating.writes).toEqual([
+      ["4", "cold"],
+      ["2", 23],
+    ]);
   });
 });
 
 describe("fan-only fallback", () => {
   beforeEach(requestReset);
-  const fallback = settings({ fanFallback: true });
+  const fallback = settings({ fanFallback: true, changeover: false });
 
   it("parks a cooling unit on fan only at the setpoint limit, then puts it back in cool", async () => {
     await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, fallback, 74, Date.now());
@@ -112,9 +115,46 @@ describe("fan-only fallback", () => {
   });
 });
 
+describe("cool/heat changeover", () => {
+  beforeEach(requestReset);
+
+  it("switches a cooling unit in a cold room to heat and starts over from the target", async () => {
+    await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, settings({ changeover: false }), 74, Date.now());
+    sentSetpoint(26);
+    const cooling = fakeDevice({ "1": true, "2": 26, "4": "cold" });
+    expect((await steer(cooling.device, settings(), 72, Date.now())).setpoint).toBe(23);
+    expect(cooling.writes).toEqual([
+      ["4", "hot"],
+      ["2", 23],
+    ]);
+  });
+
+  it("stays put within the margin", async () => {
+    await steer(fakeDevice({ "1": true, "2": 23, "4": "cold" }).device, settings(), 74, Date.now());
+    sentSetpoint(26);
+    const cooling = fakeDevice({ "1": true, "2": 26, "4": "cold" });
+    await steer(cooling.device, settings(), 73, Date.now());
+    expect(cooling.writes.filter(([dataPoint]) => dataPoint === "4")).toEqual([]);
+  });
+});
+
 describe("inUnit", () => {
   it("converts the last check's temperatures to the unit now shown", () => {
-    const status: Status = { unit: "C", checkedAt: 1, room: 25, power: true, setpoint: 20, unitReading: null, offset: null, lastChangeAt: null, parked: null, manualAt: null, flags: {}, dps: null, errors: [] };
+    const status: Status = {
+      unit: "C",
+      checkedAt: 1,
+      room: 25,
+      power: true,
+      setpoint: 20,
+      unitReading: null,
+      offset: null,
+      lastChangeAt: null,
+      parked: null,
+      manualAt: null,
+      flags: {},
+      dps: null,
+      errors: [],
+    };
     expect(inUnit(status, "F")).toMatchObject({ unit: "F", room: 77, setpoint: 68, unitReading: null });
     expect(inUnit(status, "C")).toBe(status);
   });

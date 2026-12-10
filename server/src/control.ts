@@ -74,6 +74,18 @@ export const pickMode = (input: { room: number | null; target: number; deadband:
   return { to: want === input.mode ? null : want, park: null };
 };
 
+// Cool or Heat that steering may switch to, or null to stay. The room has to be past the margin on the wrong side
+// and the mode has to have run a while, so a cold morning and a hot noon don't make it flip back and forth.
+// From fan only (parked), it goes by the mode it parked from
+export const changeoverMode = (input: { room: number | null; target: number; margin: number; mode: unknown; parked: Parked | null; sinceModeMs: number; minModeMs: number }): Parked | null => {
+  if (input.room === null || input.sinceModeMs < input.minModeMs) return null;
+  const mode = input.mode === FAN_ONLY ? input.parked : input.mode;
+  const error = input.room - input.target;
+  if (mode === "cold" && error < -input.margin) return "hot";
+  if (mode === "hot" && error > input.margin) return "cold";
+  return null;
+};
+
 export type Steering = "watching" | "unreachable" | "off" | "manual" | "no-sensor" | "fan" | "cooler" | "warmer" | "holding";
 
 // What the app is sending right now; offset is the unit's setpoint minus your target, in the unit's degrees
