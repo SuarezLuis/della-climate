@@ -1,6 +1,7 @@
 import type { StatusResponse } from "@della-climate/server/index";
 import type { Settings } from "@della-climate/server/settings";
 import { steering, type Steering } from "@della-climate/server/control";
+import { MODE_DP } from "@della-climate/server/controls";
 import { switchUnit } from "@della-climate/server/units";
 import { ActionIcon, Alert, Button, Card, Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,10 +23,16 @@ const STEERING: Record<Steering, { label: string; color: string }> = {
   holding: { label: "App in control: at your target", color: "green" },
 };
 
+// In Heat a lower setpoint means less heat, and in Cool a higher one means less cooling
+const NUDGE: Record<string, Partial<Record<Steering, string>>> = {
+  hot: { cooler: "App in control: easing off the heat", warmer: "App in control: pushing more heat" },
+  cold: { cooler: "App in control: pushing more cooling", warmer: "App in control: easing off the cooling" },
+};
+
 const steeringDetail = (state: Steering, offset: number | null, deviceUnit: string) => {
   const degrees = `${Math.abs(offset ?? 0)}°${deviceUnit}`;
-  if (state === "cooler") return `Its setpoint is ${degrees} below your target.`;
-  if (state === "warmer") return `Its setpoint is ${degrees} above your target.`;
+  if (state === "cooler") return `The unit's setpoint is ${degrees} below your target.`;
+  if (state === "warmer") return `The unit's setpoint is ${degrees} above your target.`;
   if (state === "holding") return "Sending your target as is.";
   if (state === "manual") return "The setpoint was changed outside the app, so steering stepped back.";
   if (state === "fan") return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
@@ -58,6 +65,7 @@ export const NowCard = ({ data }: Props) => {
     manual: status.manualAt !== null,
   });
   const detail = steeringDetail(state, status.offset, settings.device.unit);
+  const label = NUDGE[String(status.dps?.[MODE_DP])]?.[state] ?? STEERING[state].label;
 
   const color = STEERING[state].color;
 
@@ -117,7 +125,7 @@ export const NowCard = ({ data }: Props) => {
           <Group justify="space-between" wrap="nowrap" align="center">
             <Stack gap={2}>
               <Text fw={600} c={`var(--mantine-color-${color}-light-color)`}>
-                {STEERING[state].label}
+                {label}
               </Text>
               {detail && (
                 <Text size="sm" c="dimmed">
@@ -147,12 +155,12 @@ export const NowCard = ({ data }: Props) => {
 
         <SimpleGrid cols={3}>
           <Stat
-            label="Its setpoint"
-            hint="The temperature the app is asking the unit for. Steering moves it a few degrees away from your target until the room matches."
+            label="Unit setpoint"
+            hint="The setpoint on the mini-split itself, what the app is asking it for. Steering moves it a few degrees away from your target until the room matches."
             value={formatTemp(status.setpoint, unit)}
           />
           <Stat
-            label="It reads"
+            label="Unit reads"
             hint="The temperature at the indoor unit, up near the ceiling. Often warmer than where you sit, which is why the app steers from your room sensor."
             value={formatTemp(status.unitReading, unit)}
           />

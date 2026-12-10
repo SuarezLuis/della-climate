@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextMode, nextSetpoint, pickMode, setpointBounds, steering, type ControlInput, type ModeInput } from "./control";
+import { changeoverMode, nextMode, nextSetpoint, pickMode, setpointBounds, steering, type ControlInput, type ModeInput } from "./control";
 
 const input = (overrides: Partial<ControlInput>): ControlInput => ({
   room: 74,
@@ -139,5 +139,19 @@ describe("setpointBounds", () => {
     expect(setpointBounds(62, 3, "F")).toEqual({ base: 62, lowest: 61, highest: 65 });
     expect(setpointBounds(92, 4, "F")).toEqual({ base: 88, lowest: 88, highest: 88 });
     expect(setpointBounds(24, 2, "C")).toEqual({ base: 24, lowest: 22, highest: 26 });
+  });
+});
+
+describe("changeoverMode", () => {
+  const input = { room: 72, target: 74, margin: 1.5, mode: "cold", parked: null, sinceModeMs: 60 * 60_000, minModeMs: 30 * 60_000 };
+  it("heats a cold room and cools a warm one, only past the margin", () => {
+    expect(changeoverMode(input)).toBe("hot");
+    expect(changeoverMode({ ...input, room: 76, mode: "hot" })).toBe("cold");
+    expect(changeoverMode({ ...input, room: 73 })).toBeNull();
+  });
+  it("waits for the mode to run a while, and goes by the parked mode on fan only", () => {
+    expect(changeoverMode({ ...input, sinceModeMs: 10 * 60_000 })).toBeNull();
+    expect(changeoverMode({ ...input, mode: "wind", parked: "cold" })).toBe("hot");
+    expect(changeoverMode({ ...input, mode: "dry" })).toBeNull();
   });
 });

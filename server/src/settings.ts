@@ -20,6 +20,8 @@ export const settingsSchema = z
     maxOffset: z.number().int().min(1).max(10),
     minIntervalMinutes: z.number().int().min(5).max(120),
     fanFallback: z.boolean().default(false),
+    changeover: z.boolean().default(true),
+    changeoverMargin: z.number().min(0.5).max(10).default(1.5),
     schedule: z.array(scheduleEntrySchema).default([]),
     timezone: z.string().refine(validTimezone, "Unknown timezone").default("UTC"),
     sensor: z.object({
@@ -53,6 +55,8 @@ export const DEFAULTS: Settings = {
   maxOffset: 4,
   minIntervalMinutes: 10,
   fanFallback: false,
+  changeover: true,
+  changeoverMargin: 1.5,
   schedule: [],
   timezone: "UTC",
   sensor: { url: "", unit: "C" },
