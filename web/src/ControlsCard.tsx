@@ -152,7 +152,7 @@ export const ControlsCard = ({ dps, flags }: Props) => {
 
         <SimpleGrid cols={{ base: 1, xs: 2 }}>
           {AIRFLOW.map((name) => (
-            <AirflowPicker key={name} control={control(name)} side={name === "vertical"} value={valueOf(control(name))} disabled={disabled} onPick={pick(name)} />
+            <AirflowPicker key={name} control={control(name)} side={name === "vertical"} value={valueOf(control(name))} disabled={disabled} mode={String(dps?.[MODE_DP])} onPick={pick(name)} />
           ))}
         </SimpleGrid>
 

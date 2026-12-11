@@ -7,10 +7,12 @@ type Props = {
   value: string | null;
   side: boolean;
   disabled: boolean;
+  mode: string;
   onPick: (value: string) => void;
 };
 
-const ACTIVE = "var(--mantine-color-blue-6)";
+// The air it blows: orange in Heat, white (black on a light page) in fan only, blue when cooling or drying
+const airColor = (mode: string) => (mode === "hot" ? "var(--mantine-color-orange-6)" : mode === "wind" ? "var(--mantine-color-bright)" : "var(--mantine-color-blue-6)");
 const IDLE = "var(--mantine-color-gray-4)";
 
 // Side view for up-down (unit on the wall, airflow fans from level to straight down); front view for left-right
@@ -36,7 +38,8 @@ const rays = (side: boolean) =>
         };
   });
 
-export const AirflowPicker = ({ control, value, side, disabled, onPick }: Props) => {
+export const AirflowPicker = ({ control, value, side, disabled, mode, onPick }: Props) => {
+  const ACTIVE = airColor(mode);
   const current = control.options.find((option) => option.value === value);
   const [from, to] = current?.covers ?? [0, -1];
   const swinging = value?.startsWith("flow-") ?? false;
