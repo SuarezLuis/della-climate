@@ -6,7 +6,7 @@ import { withDevice, type DataPoints, type Device } from "./della";
 import { readSensor } from "./sensor";
 import { dueEntries } from "./schedule";
 import { loadSettings, saveSettings, type Settings } from "./settings";
-import { convert, type Unit } from "./units";
+import { convert, convertDelta, type Unit } from "./units";
 
 export type Status = {
   unit: Unit;
@@ -226,7 +226,13 @@ export const steer = async (device: Device, settings: Settings, room: number | n
 
   const next = resetPending
     ? base
-    : Math.min(highest, Math.max(lowest, nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, ...timing })));
+    : Math.min(
+        highest,
+        Math.max(
+          lowest,
+          nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, degree: convertDelta(1, settings.unit, unit), ...timing }),
+        ),
+      );
   resetPending = false;
   if (next !== current) {
     await device.write({ [dataPoints.setpoint]: next * scale });
