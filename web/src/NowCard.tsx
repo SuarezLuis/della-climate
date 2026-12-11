@@ -23,17 +23,29 @@ const STEERING: Record<Steering, { label: string; color: string }> = {
   holding: { label: "App in control: at your target", color: "green" },
 };
 
-// In Heat a lower setpoint means less heat, and in Cool a higher one means less cooling
-const NUDGE: Record<string, Partial<Record<Steering, string>>> = {
-  hot: { cooler: "App in control: easing off the heat", warmer: "App in control: pushing more heat" },
-  cold: { cooler: "App in control: pushing more cooling", warmer: "App in control: easing off the cooling" },
+// While steering, say what the unit is doing about the room, not which way the setpoint leans
+const roomStatus = (room: number, target: number, deadband: number, mode: string) => {
+  const error = room - target;
+  if (Math.abs(error) <= deadband) return { label: "App in control: at your target", color: "green" };
+  const cold = error < 0;
+  const doing =
+    mode === "hot"
+      ? cold
+        ? "heating the room up"
+        : "room is warm, heat eased off"
+      : mode === "cold"
+        ? cold
+          ? "room is cool, cooling eased off"
+          : "cooling the room down"
+        : `room is ${cold ? "below" : "above"} your target`;
+  return { label: `App in control: ${doing}`, color: cold ? "orange" : "blue" };
 };
 
 const steeringDetail = (state: Steering, offset: number | null, deviceUnit: string) => {
   const degrees = `${Math.abs(offset ?? 0)}°${deviceUnit}`;
   if (state === "cooler") return `The unit's setpoint is ${degrees} below your target.`;
   if (state === "warmer") return `The unit's setpoint is ${degrees} above your target.`;
-  if (state === "holding") return "Sending your target as is.";
+  if (state === "holding") return "The unit's setpoint is your target.";
   if (state === "manual") return "The setpoint was changed outside the app, so steering stepped back.";
   if (state === "fan") return "Nudging wasn't enough, so the compressor is paused. It goes back once the room drifts past your target.";
   if (state === "no-sensor") return "Sending your plain target until the sensor answers.";
@@ -65,9 +77,8 @@ export const NowCard = ({ data }: Props) => {
     manual: status.manualAt !== null,
   });
   const detail = steeringDetail(state, status.offset, settings.device.unit);
-  const label = NUDGE[String(status.dps?.[MODE_DP])]?.[state] ?? STEERING[state].label;
-
-  const color = STEERING[state].color;
+  const nudging = state === "cooler" || state === "warmer" || state === "holding";
+  const { label, color } = nudging && status.room !== null ? roomStatus(status.room, settings.target, settings.deadband, String(status.dps?.[MODE_DP])) : STEERING[state];
 
   return (
     <Card withBorder padding="lg">
