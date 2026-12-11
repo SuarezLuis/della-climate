@@ -19,14 +19,18 @@ export type ControlInput = {
   maxOffset: number;
   sinceChangeMs: number;
   minIntervalMs: number;
+  // The unit's degrees per degree of the room reading (1.8 for a °F unit read in °C); 1 when they match
+  degree?: number;
 };
 
-// Too warm means a lower setpoint and too cold a higher one, in heat, cool and auto alike
+// Too warm means a lower setpoint and too cold a higher one, in heat, cool and auto alike.
+// Far off, the setpoint jumps by the size of the gap past the deadband; close in, it moves a degree at a time
 export const nextSetpoint = (input: ControlInput): number => {
   if (input.room === null) return input.base;
   if (input.sinceChangeMs < input.minIntervalMs) return input.current;
   const error = input.room - input.target;
-  const step = error > input.deadband ? -1 : error < -input.deadband ? 1 : 0;
+  const past = Math.abs(error) - input.deadband;
+  const step = past > 0 ? Math.sign(-error) * Math.max(1, Math.round(past * (input.degree ?? 1))) : 0;
   const lowest = input.base - input.maxOffset;
   const highest = input.base + input.maxOffset;
   return Math.min(highest, Math.max(lowest, input.current + step));

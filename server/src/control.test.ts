@@ -27,6 +27,11 @@ describe("nextSetpoint", () => {
     expect(nextSetpoint(input({ room: 73 }))).toBe(24);
   });
 
+  it("jumps by the gap when the room is far off", () => {
+    expect(nextSetpoint(input({ room: 75.8, target: 80, base: 80, current: 81, maxOffset: 8, degree: 1 }))).toBe(85);
+    expect(nextSetpoint(input({ room: 80, target: 74, base: 74, current: 74, maxOffset: 3, degree: 1 }))).toBe(71);
+  });
+
   it("never moves past the allowed offset", () => {
     expect(nextSetpoint(input({ room: 80, current: 20 }))).toBe(20);
     expect(nextSetpoint(input({ room: 60, current: 26 }))).toBe(26);
