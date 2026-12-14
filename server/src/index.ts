@@ -6,12 +6,18 @@ import { z } from "zod";
 import { FLAGS, planControl } from "./controls";
 import { withDevice } from "./della";
 import { history } from "./history";
-import { geocode } from "./outdoor";
+import { backfillOutdoor, geocode } from "./outdoor";
 import { getStatus, rememberFlag, requestReset, requestTakeOver, startLoop, tick } from "./loop";
-import { loadSettings, saveSettings, settingsSchema, toPublic, type PublicSettings } from "./settings";
+import { loadSettings, saveSettings, settingsSchema, toPublic, type PublicSettings, type Settings } from "./settings";
 import type { Status } from "./loop";
 
 export type StatusResponse = { settings: PublicSettings; status: Status };
+
+// Past outside temperatures for readings saved before the weather was set up, or while it couldn't be reached
+const fillOutdoor = (settings: Settings) =>
+  void backfillOutdoor(settings)
+    .then((filled) => filled > 0 && app.log.info({ filled }, "Filled in past outside temperatures"))
+    .catch((error: unknown) => app.log.warn({ err: error }, "Couldn't fill in past outside temperatures"));
 
 const port = Number(process.env.PORT ?? 4646);
 if (!Number.isInteger(port) || port <= 0) {
@@ -44,6 +50,7 @@ app.put("/api/settings", async (request, reply) => {
   const saved = saveSettings({ ...parsed.data, outdoor: { ...outdoor, ...located } });
   requestReset();
   void tick(app.log).catch((error: unknown) => app.log.error({ err: error }, "Climate check after save failed"));
+  if (located.place !== before.place) fillOutdoor(saved);
   return { settings: toPublic(saved) };
 });
 
@@ -87,4 +94,5 @@ const web = fileURLToPath(new URL("../../web/dist", import.meta.url));
 if (existsSync(web)) await app.register(fastifyStatic, { root: web });
 
 startLoop(app.log);
+fillOutdoor(loadSettings());
 await app.listen({ host: "0.0.0.0", port });
