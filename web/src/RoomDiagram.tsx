@@ -1,4 +1,4 @@
-import { CONTROLS, currentValue, modeLabel } from "@della-climate/server/controls";
+import { modeLabel } from "@della-climate/server/controls";
 import type { Unit } from "@della-climate/server/units";
 import { airColor } from "./AirflowPicker";
 import { formatTemp, timeAgo } from "./format";
@@ -13,10 +13,7 @@ type Props = {
   mode: string;
   power: boolean | null;
   checkedAt: number | null;
-  dps: Record<string, unknown> | null;
 };
-
-const LEFT_RIGHT = CONTROLS.find((control) => control.name === "horizontal");
 
 const TEXT = "var(--mantine-color-text)";
 const DIMMED = "var(--mantine-color-dimmed)";
@@ -24,13 +21,9 @@ const LINE = "var(--mantine-color-default-border)";
 
 // Where each reading comes from, drawn where it is: the weather outside the wall, the room sensor low in the room,
 // the mini-split up on the wall blowing the color of its air
-export const RoomDiagram = ({ unit, room, outdoor, outdoorSource, setpoint, unitReading, mode, power, checkedAt, dps }: Props) => {
+export const RoomDiagram = ({ unit, room, outdoor, outdoorSource, setpoint, unitReading, mode, power, checkedAt }: Props) => {
   const running = power === true;
   const air = airColor(mode);
-  // Seen from the front, the lines follow the left-right airflow: lit where the vanes point, dashed while they sweep
-  const leftRight = LEFT_RIGHT && dps ? currentValue(LEFT_RIGHT, dps) : null;
-  const [from, to] = LEFT_RIGHT?.options.find((option) => option.value === leftRight)?.covers ?? [1, 5];
-  const sweeping = leftRight?.startsWith("flow-") ?? false;
   // Heat flows from warm to cold through the wall; the arrow says which way and how big the difference is
   const gap = room !== null && outdoor !== null ? room - outdoor : null;
   const flow = gap === null || Math.abs(gap) < 1 ? null : gap > 0 ? "out" : "in";
@@ -69,23 +62,8 @@ export const RoomDiagram = ({ unit, room, outdoor, outdoorSource, setpoint, unit
       <g>
         <title>The mini-split reads the air up near the ceiling, often warmer than where you sit.</title>
         <rect x="450" y="16" width="170" height="38" rx="10" fill="var(--mantine-color-gray-1)" stroke="var(--mantine-color-gray-5)" />
-        {running &&
-          [1, 2, 3, 4, 5].map((position) => {
-            const lit = position >= from && position <= to;
-            return (
-              <line
-                key={position}
-                x1="535"
-                y1="56"
-                x2={535 + (position - 3) * 40}
-                y2="130"
-                stroke={lit ? air : LINE}
-                strokeWidth={lit ? 3 : 1.5}
-                strokeLinecap="round"
-                strokeDasharray={sweeping && lit ? "6 6" : undefined}
-              />
-            );
-          })}
+        {/* The vent under the unit glows the color of the air it blows */}
+        <rect x="470" y="62" width="130" height="5" rx="2.5" fill={running ? air : LINE} />
         <text x="436" y="30" fontSize="13" textAnchor="end" fill={DIMMED}>
           Mini-split
         </text>

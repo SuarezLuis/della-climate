@@ -138,7 +138,6 @@ export const NowCard = ({ data }: Props) => {
           mode={String(status.dps?.[MODE_DP])}
           power={status.power}
           checkedAt={status.checkedAt}
-          dps={status.dps}
         />
 
         <Paper p="md" radius="md" bg={`var(--mantine-color-${color}-light)`}>
