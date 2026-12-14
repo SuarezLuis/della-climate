@@ -148,7 +148,7 @@ describe("setpointBounds", () => {
 });
 
 describe("changeoverMode", () => {
-  const input = { room: 72, target: 74, margin: 1.5, mode: "cold", parked: null, sinceModeMs: 60 * 60_000, minModeMs: 30 * 60_000 };
+  const input = { room: 72, outdoor: null as number | null, target: 74, margin: 1.5, mode: "cold", parked: null, sinceModeMs: 60 * 60_000, minModeMs: 30 * 60_000 };
   it("heats a cold room and cools a warm one, only past the margin", () => {
     expect(changeoverMode(input)).toBe("hot");
     expect(changeoverMode({ ...input, room: 76, mode: "hot" })).toBe("cold");
@@ -158,5 +158,11 @@ describe("changeoverMode", () => {
     expect(changeoverMode({ ...input, sinceModeMs: 10 * 60_000 })).toBeNull();
     expect(changeoverMode({ ...input, mode: "wind", parked: "cold" })).toBe("hot");
     expect(changeoverMode({ ...input, mode: "dry" })).toBeNull();
+  });
+  it("needs twice the margin to go against the weather", () => {
+    expect(changeoverMode({ ...input, room: 76, mode: "hot", outdoor: 40 })).toBeNull();
+    expect(changeoverMode({ ...input, room: 77.5, mode: "hot", outdoor: 40 })).toBe("cold");
+    expect(changeoverMode({ ...input, room: 76, mode: "hot", outdoor: 90 })).toBe("cold");
+    expect(changeoverMode({ ...input, outdoor: 90 })).toBeNull();
   });
 });

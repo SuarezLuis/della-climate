@@ -6,6 +6,7 @@ import { z } from "zod";
 import { FLAGS, planControl } from "./controls";
 import { withDevice } from "./della";
 import { history } from "./history";
+import { geocode } from "./outdoor";
 import { getStatus, rememberFlag, requestReset, requestTakeOver, startLoop, tick } from "./loop";
 import { loadSettings, saveSettings, settingsSchema, toPublic, type PublicSettings } from "./settings";
 import type { Status } from "./loop";
@@ -27,7 +28,20 @@ app.get("/api/status", async (): Promise<StatusResponse> => {
 app.put("/api/settings", async (request, reply) => {
   const parsed = settingsSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: z.prettifyError(parsed.error) });
-  const saved = saveSettings(parsed.data);
+  // A new place is looked up once here, so each minute's weather call already has coordinates
+  const { outdoor } = parsed.data;
+  const place = outdoor.place.trim();
+  const before = loadSettings().outdoor;
+  let located = { place, latitude: null as number | null, longitude: null as number | null };
+  if (place && place === before.place && before.latitude !== null) located = before;
+  else if (place) {
+    try {
+      located = await geocode(place);
+    } catch (error) {
+      return reply.code(400).send({ error: `Outside temperature: ${error instanceof Error ? error.message : String(error)}` });
+    }
+  }
+  const saved = saveSettings({ ...parsed.data, outdoor: { ...outdoor, ...located } });
   requestReset();
   void tick(app.log).catch((error: unknown) => app.log.error({ err: error }, "Climate check after save failed"));
   return { settings: toPublic(saved) };

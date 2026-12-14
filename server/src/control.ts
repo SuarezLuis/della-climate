@@ -80,13 +80,25 @@ export const pickMode = (input: { room: number | null; target: number; deadband:
 
 // Cool or Heat that steering may switch to, or null to stay. The room has to be past the margin on the wrong side
 // and the mode has to have run a while, so a cold morning and a hot noon don't make it flip back and forth.
+// Against the weather (cooling when it's colder outside than the room, heating when it's warmer) the margin doubles,
+// since the room tends to get there on its own; sun through a window can still call for cooling on a cold day.
 // From fan only (parked), it goes by the mode it parked from
-export const changeoverMode = (input: { room: number | null; target: number; margin: number; mode: unknown; parked: Parked | null; sinceModeMs: number; minModeMs: number }): Parked | null => {
-  if (input.room === null || input.sinceModeMs < input.minModeMs) return null;
+export const changeoverMode = (input: {
+  room: number | null;
+  outdoor: number | null;
+  target: number;
+  margin: number;
+  mode: unknown;
+  parked: Parked | null;
+  sinceModeMs: number;
+  minModeMs: number;
+}): Parked | null => {
+  const { room, outdoor, margin } = input;
+  if (room === null || input.sinceModeMs < input.minModeMs) return null;
   const mode = input.mode === FAN_ONLY ? input.parked : input.mode;
-  const error = input.room - input.target;
-  if (mode === "cold" && error < -input.margin) return "hot";
-  if (mode === "hot" && error > input.margin) return "cold";
+  const error = room - input.target;
+  if (mode === "cold" && error < -(outdoor !== null && outdoor > room ? 2 * margin : margin)) return "hot";
+  if (mode === "hot" && error > (outdoor !== null && outdoor < room ? 2 * margin : margin)) return "cold";
   return null;
 };
 

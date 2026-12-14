@@ -48,6 +48,11 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
       ...current,
       sensor: { ...current.sensor, ...changes },
     }));
+  const setOutdoor = (changes: Partial<Settings["outdoor"]>) =>
+    setForm((current) => ({
+      ...current,
+      outdoor: { ...current.outdoor, ...changes },
+    }));
   const setNumber = (name: "deadband" | "maxOffset" | "minIntervalMinutes" | "changeoverMargin", value: number | string) => {
     if (typeof value === "number") setForm((current) => ({ ...current, [name]: value }));
   };
@@ -124,6 +129,28 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
         </Stack>
       </Fieldset>
 
+      <Fieldset legend="Outside temperature">
+        <Stack gap="sm">
+          <TextInput
+            label="Town or zip code"
+            description="Used to look up the current weather on Open-Meteo every minute. Only this place is sent to them. Leave empty to skip."
+            placeholder="e.g. Austin or 78701"
+            value={form.outdoor.place}
+            onChange={(event) => setOutdoor({ place: event.currentTarget.value })}
+          />
+          <TextInput
+            label="Outdoor ESPHome sensor URL (optional)"
+            description="If you have a sensor outside, it's used instead of the weather."
+            placeholder="e.g. http://192.168.1.61/sensor/outdoor_temperature"
+            value={form.outdoor.sensorUrl}
+            onChange={(event) => setOutdoor({ sensorUrl: event.currentTarget.value.trim() })}
+          />
+          {form.outdoor.sensorUrl && (
+            <Select label="It reports in" data={UNIT_OPTIONS} value={form.outdoor.sensorUnit} onChange={(value) => setOutdoor({ sensorUnit: pick(UNITS, value) ?? form.outdoor.sensorUnit })} />
+          )}
+        </Stack>
+      </Fieldset>
+
       <Fieldset legend="Steering">
         <Stack gap="sm">
           <Select label="Show temperatures in" data={UNIT_OPTIONS} value={form.unit} onChange={(value) => changeUnit(pick(UNITS, value))} />
@@ -155,7 +182,7 @@ export const SettingsForm = ({ settings, onSaved }: Props) => {
           />
           <Switch
             label="Switch between cool and heat"
-            description="When the room ends up past your target on the wrong side, like a cold morning in Cool or a hot noon in Heat, switch modes. Each mode runs at least 30 minutes first. Dry and fan only are left alone."
+            description="When the room ends up past your target on the wrong side, like a cold morning in Cool or a hot noon in Heat, switch modes. Each mode runs at least 30 minutes first. Going against the weather (cooling while it is colder outside than the room, or heating while it is warmer) needs twice the margin. Dry and fan only are left alone."
             checked={form.changeover}
             onChange={(event) => {
               const checked = event.currentTarget.checked;

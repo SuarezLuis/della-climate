@@ -3,6 +3,7 @@ import { changeoverMode, FAN_ONLY, nextMode, nextSetpoint, pickMode, setpointBou
 import { keepFlags, MODE_DP } from "./controls";
 import { db } from "./db";
 import { withDevice, type DataPoints, type Device } from "./della";
+import { readOutdoor } from "./outdoor";
 import { readSensor } from "./sensor";
 import { dueEntries } from "./schedule";
 import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -12,6 +13,7 @@ export type Status = {
   unit: Unit;
   checkedAt: number | null;
   room: number | null;
+  outdoor: number | null;
   power: boolean | null;
   setpoint: number | null;
   unitReading: number | null;
@@ -33,6 +35,7 @@ let status: Status = {
   unit: "F",
   checkedAt: null,
   room: null,
+  outdoor: null,
   power: null,
   setpoint: null,
   unitReading: null,
@@ -52,7 +55,7 @@ let running = false;
 export const inUnit = (current: Status, unit: Unit): Status => {
   if (current.unit === unit) return current;
   const to = (value: number | null) => (value === null ? null : convert(value, current.unit, unit));
-  return { ...current, unit, room: to(current.room), setpoint: to(current.setpoint), unitReading: to(current.unitReading) };
+  return { ...current, unit, room: to(current.room), outdoor: to(current.outdoor), setpoint: to(current.setpoint), unitReading: to(current.unitReading) };
 };
 
 // Take over is a reset that also puts the unit in the mode the room needs, so it isn't left heating a warm room
@@ -152,7 +155,7 @@ const readRoom = async (settings: Settings) => {
   return convert(await readSensor(settings.sensor.url), settings.sensor.unit, settings.unit);
 };
 
-export const steer = async (device: Device, settings: Settings, room: number | null, now: number): Promise<Steered> => {
+export const steer = async (device: Device, settings: Settings, room: number | null, now: number, outdoor: number | null = null): Promise<Steered> => {
   const { dps: dataPoints, scale, unit } = settings.device;
   const dps = await device.read();
   const current = deviceNumber(dps, dataPoints.setpoint, scale);
@@ -206,7 +209,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   // The weather turned: switch between cool and heat, starting over from the target
   const changeTo =
     settings.enabled && settings.changeover
-      ? changeoverMode({ room, target: settings.target, margin: settings.changeoverMargin, mode, parked, sinceModeMs: now - Number(loadState("modeAt") ?? 0), minModeMs: MIN_MODE_MS })
+      ? changeoverMode({ room, outdoor, target: settings.target, margin: settings.changeoverMargin, mode, parked, sinceModeMs: now - Number(loadState("modeAt") ?? 0), minModeMs: MIN_MODE_MS })
       : null;
   if (changeTo) {
     await device.write({ [MODE_DP]: changeTo });
@@ -246,29 +249,31 @@ export const steer = async (device: Device, settings: Settings, room: number | n
   return to && (mode === "cold" || mode === "hot") ? switchMode(to, mode) : unchanged();
 };
 
-const record = (now: number, settings: Settings, room: number | null, steered: Steered | null) => {
+const record = (now: number, settings: Settings, room: number | null, outdoor: number | null, steered: Steered | null) => {
   const { dps: dataPoints, unit } = settings.device;
   const celsius = (value: number | null, from: Unit) => (value === null ? null : convert(value, from, "C"));
   const reading = steered ? unitReading(steered.dps, settings) : null;
   const power = steered ? Number(steered.dps[dataPoints.power] === true) : null;
-  db.prepare("INSERT OR REPLACE INTO readings (ts, room, unit_temp, target, setpoint, power) VALUES (?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT OR REPLACE INTO readings (ts, room, unit_temp, target, setpoint, power, outdoor) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
     now,
     celsius(room, settings.unit),
     celsius(reading, unit),
     convert(settings.target, settings.unit, "C"),
     celsius(steered?.setpoint ?? null, unit),
     power,
+    celsius(outdoor, settings.unit),
   );
   db.prepare("DELETE FROM readings WHERE ts < ?").run(now - RETENTION_MS);
 };
 
-const toStatus = (now: number, settings: Settings, room: number | null, steered: Steered | null, errors: string[]): Status => {
+const toStatus = (now: number, settings: Settings, room: number | null, outdoor: number | null, steered: Steered | null, errors: string[]): Status => {
   const { dps: dataPoints, unit } = settings.device;
   const toApp = (value: number | null) => (value === null ? null : convert(value, unit, settings.unit));
   return {
     unit: settings.unit,
     checkedAt: now,
     room,
+    outdoor,
     power: steered ? steered.dps[dataPoints.power] === true : null,
     setpoint: toApp(steered?.setpoint ?? null),
     unitReading: toApp(steered ? unitReading(steered.dps, settings) : null),
@@ -294,6 +299,11 @@ export const tick = async (log: FastifyBaseLogger) => {
       errors.push(`Room sensor: ${message(error)}`);
       return null;
     });
+    const outdoorCelsius = await readOutdoor(settings).catch((error: unknown) => {
+      errors.push(`Outside temperature: ${message(error)}`);
+      return null;
+    });
+    const outdoor = outdoorCelsius === null ? null : convert(outdoorCelsius, "C", settings.unit);
     const { ip, id, key } = settings.device;
     const steered =
       ip && id && key
@@ -301,15 +311,15 @@ export const tick = async (log: FastifyBaseLogger) => {
           await withDevice(settings.device, async (device) => {
             if (power) await device.write({ [settings.device.dps.power]: power === "on" });
             await restoreFlags(device);
-            return steer(device, settings, room, now);
+            return steer(device, settings, room, now, outdoor);
           }).catch((error: unknown) => {
             errors.push(`Mini-split: ${message(error)}`);
             return null;
           })
         : null;
 
-    record(now, settings, room, steered);
-    status = toStatus(now, settings, room, steered, errors);
+    record(now, settings, room, outdoor, steered);
+    status = toStatus(now, settings, room, outdoor, steered, errors);
     if (errors.length > 0) log.warn({ errors }, "Climate check had errors");
     if (steered?.changed) log.info({ setpoint: steered.setpoint, parked: steered.parked }, "Mini-split changed");
   } finally {
