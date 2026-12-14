@@ -12,7 +12,7 @@ type Props = {
 };
 
 // The air it blows: orange in Heat, white (black on a light page) in fan only, blue when cooling or drying
-const airColor = (mode: string) => (mode === "hot" ? "var(--mantine-color-orange-6)" : mode === "wind" ? "var(--mantine-color-bright)" : "var(--mantine-color-blue-6)");
+export const airColor = (mode: string) => (mode === "hot" ? "var(--mantine-color-orange-6)" : mode === "wind" ? "var(--mantine-color-bright)" : "var(--mantine-color-blue-6)");
 const IDLE = "var(--mantine-color-gray-4)";
 
 // Side view for up-down (unit on the wall, airflow fans from level to straight down); front view for left-right

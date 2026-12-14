@@ -3,11 +3,11 @@ import type { Settings } from "@della-climate/server/settings";
 import { steering, type Steering } from "@della-climate/server/control";
 import { MODE_DP } from "@della-climate/server/controls";
 import { switchUnit } from "@della-climate/server/units";
-import { ActionIcon, Alert, Button, Card, Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Alert, Button, Card, Group, Paper, SegmentedControl, Stack, Switch, Text, Title, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveSettings, takeOver } from "./api";
 import { formatTemp, timeAgo } from "./format";
-import { Stat } from "./Stat";
+import { RoomDiagram } from "./RoomDiagram";
 
 type Props = { data: StatusResponse };
 
@@ -90,18 +90,8 @@ export const NowCard = ({ data }: Props) => {
         ))}
         {save.error && <Alert color="red">{save.error.message}</Alert>}
 
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <Stack gap={4}>
-            <Text size="sm" c="dimmed">
-              Room
-            </Text>
-            <Text fz={56} fw={700} lh={1}>
-              {formatTemp(status.room, unit)}
-            </Text>
-            <Text size="xs" c="dimmed">
-              Checked {timeAgo(status.checkedAt).toLowerCase()}
-            </Text>
-          </Stack>
+        <Group justify="space-between" wrap="wrap">
+          <Title order={4}>Now</Title>
           <Stack gap={6} align="center">
             <Group gap="xs">
               <Text size="sm" c="dimmed">
@@ -132,17 +122,33 @@ export const NowCard = ({ data }: Props) => {
           </Stack>
         </Group>
 
+        <RoomDiagram
+          unit={unit}
+          room={status.room}
+          outdoor={status.outdoor}
+          outdoorSource={
+            settings.outdoor.sensorUrl
+              ? "From your outdoor sensor."
+              : settings.outdoor.place
+                ? `Current weather for ${settings.outdoor.place}, from Open-Meteo.`
+                : "Add your town or zip code in Settings to see it."
+          }
+          setpoint={status.setpoint}
+          unitReading={status.unitReading}
+          mode={String(status.dps?.[MODE_DP])}
+          power={status.power}
+          checkedAt={status.checkedAt}
+        />
+
         <Paper p="md" radius="md" bg={`var(--mantine-color-${color}-light)`}>
           <Group justify="space-between" wrap="nowrap" align="center">
             <Stack gap={2}>
               <Text fw={600} c={`var(--mantine-color-${color}-light-color)`}>
                 {label}
               </Text>
-              {detail && (
-                <Text size="sm" c="dimmed">
-                  {detail}
-                </Text>
-              )}
+              <Text size="sm" c="dimmed">
+                {[detail, `Last change ${timeAgo(status.lastChangeAt).toLowerCase()}.`].filter(Boolean).join(" ")}
+              </Text>
             </Stack>
             <Group gap="sm" wrap="nowrap">
               {state === "manual" && (
@@ -163,31 +169,6 @@ export const NowCard = ({ data }: Props) => {
             </Group>
           </Group>
         </Paper>
-
-        <SimpleGrid cols={{ base: 2, sm: 4 }}>
-          <Stat
-            label="Unit setpoint"
-            hint="The setpoint on the mini-split itself, what the app is asking it for. Steering moves it a few degrees away from your target until the room matches."
-            value={formatTemp(status.setpoint, unit)}
-          />
-          <Stat
-            label="Unit reads"
-            hint="The temperature at the indoor unit, up near the ceiling. Often warmer than where you sit, which is why the app steers from your room sensor."
-            value={formatTemp(status.unitReading, unit)}
-          />
-          <Stat
-            label="Outside"
-            hint={
-              settings.outdoor.sensorUrl
-                ? "From your outdoor sensor."
-                : settings.outdoor.place
-                  ? `Current weather for ${settings.outdoor.place}, from Open-Meteo.`
-                  : "Add your town or zip code in Settings to see it."
-            }
-            value={formatTemp(status.outdoor, unit)}
-          />
-          <Stat label="Last change" value={timeAgo(status.lastChangeAt)} />
-        </SimpleGrid>
       </Stack>
     </Card>
   );
