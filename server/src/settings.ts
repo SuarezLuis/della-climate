@@ -28,6 +28,16 @@ export const settingsSchema = z
       url: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
       unit,
     }),
+    // Where the outside temperature comes from: an outdoor sensor if set, else the weather at place (looked up on save)
+    outdoor: z
+      .object({
+        place: z.string().max(100),
+        latitude: z.number().min(-90).max(90).nullable(),
+        longitude: z.number().min(-180).max(180).nullable(),
+        sensorUrl: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
+        sensorUnit: unit,
+      })
+      .default({ place: "", latitude: null, longitude: null, sensorUrl: "", sensorUnit: "F" }),
     device: z.object({
       ip: z.union([z.literal(""), z.ipv4()]),
       id: z.string().max(64),
@@ -60,6 +70,7 @@ export const DEFAULTS: Settings = {
   schedule: [],
   timezone: "UTC",
   sensor: { url: "", unit: "C" },
+  outdoor: { place: "", latitude: null, longitude: null, sensorUrl: "", sensorUnit: "F" },
   device: {
     ip: "",
     id: "",

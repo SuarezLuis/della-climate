@@ -164,7 +164,7 @@ export const NowCard = ({ data }: Props) => {
           </Group>
         </Paper>
 
-        <SimpleGrid cols={3}>
+        <SimpleGrid cols={{ base: 2, sm: 4 }}>
           <Stat
             label="Unit setpoint"
             hint="The setpoint on the mini-split itself, what the app is asking it for. Steering moves it a few degrees away from your target until the room matches."
@@ -174,6 +174,17 @@ export const NowCard = ({ data }: Props) => {
             label="Unit reads"
             hint="The temperature at the indoor unit, up near the ceiling. Often warmer than where you sit, which is why the app steers from your room sensor."
             value={formatTemp(status.unitReading, unit)}
+          />
+          <Stat
+            label="Outside"
+            hint={
+              settings.outdoor.sensorUrl
+                ? "From your outdoor sensor."
+                : settings.outdoor.place
+                  ? `Current weather for ${settings.outdoor.place}, from Open-Meteo.`
+                  : "Add your town or zip code in Settings to see it."
+            }
+            value={formatTemp(status.outdoor, unit)}
           />
           <Stat label="Last change" value={timeAgo(status.lastChangeAt)} />
         </SimpleGrid>

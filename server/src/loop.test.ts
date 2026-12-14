@@ -144,6 +144,7 @@ describe("inUnit", () => {
       unit: "C",
       checkedAt: 1,
       room: 25,
+      outdoor: null,
       power: true,
       setpoint: 20,
       unitReading: null,

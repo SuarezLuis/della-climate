@@ -20,3 +20,6 @@ db.exec(`
     power INTEGER
   );
 `);
+
+const columns = db.prepare("PRAGMA table_info(readings)").all();
+if (!columns.some((column) => column.name === "outdoor")) db.exec("ALTER TABLE readings ADD COLUMN outdoor REAL");

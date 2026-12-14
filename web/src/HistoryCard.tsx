@@ -16,6 +16,7 @@ const SERIES = [
   { name: "target", label: "Target", color: "gray.6", strokeDasharray: "5 5" },
   { name: "setpoint", label: "Mini-split setpoint", color: "orange.6" },
   { name: "unitReading", label: "Mini-split reads", color: "teal.6" },
+  { name: "outdoor", label: "Outside", color: "violet.4" },
 ];
 
 const label = (timestamp: number, hours: number) =>
