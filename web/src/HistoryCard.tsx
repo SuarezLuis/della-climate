@@ -9,6 +9,7 @@ const RANGES = [
   { label: "6 h", value: "6" },
   { label: "24 h", value: "24" },
   { label: "7 days", value: "168" },
+  { label: "30 days", value: "720" },
 ];
 
 const SERIES = [
@@ -22,7 +23,9 @@ const SERIES = [
 const label = (timestamp: number, hours: number) =>
   hours <= 24
     ? new Date(timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : new Date(timestamp).toLocaleString([], { weekday: "short", hour: "numeric" });
+    : hours <= 168
+      ? new Date(timestamp).toLocaleString([], { weekday: "short", hour: "numeric" })
+      : new Date(timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" });
 
 type Props = { unit: Unit };
 
