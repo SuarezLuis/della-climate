@@ -21,7 +21,7 @@ export type ControlInput = {
   minIntervalMs: number;
   // The unit's degrees per degree of the room reading (1.8 for a °F unit read in °C); 1 when they match
   degree?: number;
-  // What the unit's own sensor reads, in its degrees: a step starts from past it, so the unit acts on the first change
+  // What the unit's own sensor reads, in its degrees: a step starts from past it and the target, so the unit acts on the first change
   reading?: number | null;
 };
 
@@ -36,7 +36,8 @@ export const nextSetpoint = (input: ControlInput): number => {
   const lowest = input.base - input.maxOffset;
   const highest = input.base + input.maxOffset;
   const reading = input.reading ?? input.current;
-  const from = step > 0 ? Math.max(input.current, reading) : step < 0 ? Math.min(input.current, reading) : input.current;
+  // Turning around starts from the target, so a unit that pushed hard stops on the first step instead of a degree at a time
+  const from = step > 0 ? Math.max(input.current, reading, input.base) : step < 0 ? Math.min(input.current, reading, input.base) : input.current;
   return Math.min(highest, Math.max(lowest, from + step));
 };
 

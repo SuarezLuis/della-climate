@@ -304,6 +304,9 @@ export const tick = async (log: FastifyBaseLogger) => {
       return null;
     });
     const outdoor = outdoorCelsius === null ? null : convert(outdoorCelsius, "C", settings.unit);
+    // A missed weather read mustn't drop the weather check from changeover: steer on the last hour's reading
+    const lastOutdoor = db.prepare("SELECT outdoor FROM readings WHERE ts > ? AND outdoor IS NOT NULL ORDER BY ts DESC LIMIT 1").get(now - 3600_000) as { outdoor: number } | undefined;
+    const steerOutdoor = outdoor ?? (lastOutdoor ? convert(lastOutdoor.outdoor, "C", settings.unit) : null);
     const { ip, id, key } = settings.device;
     const steered =
       ip && id && key
@@ -311,7 +314,7 @@ export const tick = async (log: FastifyBaseLogger) => {
           await withDevice(settings.device, async (device) => {
             if (power) await device.write({ [settings.device.dps.power]: power === "on" });
             await restoreFlags(device);
-            return steer(device, settings, room, now, outdoor);
+            return steer(device, settings, room, now, steerOutdoor);
           }).catch((error: unknown) => {
             errors.push(`Mini-split: ${message(error)}`);
             return null;
