@@ -21,6 +21,8 @@ export type ControlInput = {
   minIntervalMs: number;
   // The unit's degrees per degree of the room reading (1.8 for a °F unit read in °C); 1 when they match
   degree?: number;
+  // What the unit's own sensor reads, in its degrees: a step starts from past it, so the unit acts on the first change
+  reading?: number | null;
 };
 
 // Too warm means a lower setpoint and too cold a higher one, in heat, cool and auto alike.
@@ -33,7 +35,9 @@ export const nextSetpoint = (input: ControlInput): number => {
   const step = past > 0 ? Math.sign(-error) * Math.max(1, Math.round(past * (input.degree ?? 1))) : 0;
   const lowest = input.base - input.maxOffset;
   const highest = input.base + input.maxOffset;
-  return Math.min(highest, Math.max(lowest, input.current + step));
+  const reading = input.reading ?? input.current;
+  const from = step > 0 ? Math.max(input.current, reading) : step < 0 ? Math.min(input.current, reading) : input.current;
+  return Math.min(highest, Math.max(lowest, from + step));
 };
 
 export const FAN_ONLY = "wind";
