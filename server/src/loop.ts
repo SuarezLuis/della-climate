@@ -233,7 +233,7 @@ export const steer = async (device: Device, settings: Settings, room: number | n
         highest,
         Math.max(
           lowest,
-          nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, degree: convertDelta(1, settings.unit, unit), ...timing }),
+          nextSetpoint({ room, target: settings.target, deadband: settings.deadband, base, current, maxOffset: settings.maxOffset, degree: convertDelta(1, settings.unit, unit), reading: unitReading(dps, settings), ...timing }),
         ),
       );
   resetPending = false;

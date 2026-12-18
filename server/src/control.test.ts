@@ -32,6 +32,12 @@ describe("nextSetpoint", () => {
     expect(nextSetpoint(input({ room: 80, target: 74, base: 74, current: 74, maxOffset: 3, degree: 1 }))).toBe(71);
   });
 
+  it("steps past the unit's own reading so the unit acts", () => {
+    expect(nextSetpoint(input({ room: 76, target: 78, base: 78, current: 78, maxOffset: 10, degree: 1, reading: 84 }))).toBe(86);
+    expect(nextSetpoint(input({ room: 80, target: 74, base: 74, current: 74, maxOffset: 10, degree: 1, reading: 70 }))).toBe(64);
+    expect(nextSetpoint(input({ room: 73, reading: 20 }))).toBe(24);
+  });
+
   it("never moves past the allowed offset", () => {
     expect(nextSetpoint(input({ room: 80, current: 20 }))).toBe(20);
     expect(nextSetpoint(input({ room: 60, current: 26 }))).toBe(26);
